@@ -47,13 +47,15 @@ import { ERROR_PALETTE, Matrix, useMatrixLayout } from "@/components/Matrix"
 import { FilterHelp, Shortcuts } from "@/components/RunHelp"
 import { Traceback } from "@/components/Traceback"
 import { useNotificationsSetting, useRunAlerts } from "@/lib/alerts"
-import { apis, COLORS, errorTitle, hash, pages, type RunRef, useRun } from "@/lib/client"
+import { COLORS, hash, useRun } from "@/lib/client"
+import { errorTitle } from "@/lib/failures"
 import { ago, plural, took } from "@/lib/format"
 import { buildGrids } from "@/lib/grid"
 import { mod } from "@/lib/platform"
 import { useQueryParam, useRunRef } from "@/lib/router"
 import { useTitle } from "@/lib/titles"
 import { STATUSES, type Status } from "@/lib/types"
+import { apis, pages, type RunRef } from "@/lib/urls"
 
 const DENSITIES = { comfortable: 22, compact: 14, dense: 8 }
 

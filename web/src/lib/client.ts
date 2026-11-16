@@ -3,6 +3,7 @@
 import type { MantineColor } from "@mantine/core"
 import { useEffect, useRef, useState } from "react"
 import type { LogChunk, LogLine, LogUpdate, Plan, Polling, RunUpdate, Status, Summary, TestState } from "./types"
+import { apis, type LogTarget, type RunRef } from "./urls"
 
 export async function fetcher(url: string) {
   const response = await fetch(url)
@@ -11,35 +12,12 @@ export async function fetcher(url: string) {
   return body
 }
 
-export type RunRef = { project: string; source: string; run: string }
-export type LogTarget = { test: string } | { session: number | string }
-
-const path = (...parts: string[]) => parts.map(encodeURIComponent).join("/")
-const target = (log: LogTarget) => ("test" in log ? `test=${encodeURIComponent(log.test)}` : `session=${log.session}`)
-
-export const pages = {
-  project: (project: string) => `/project/${path(project)}`,
-  run: ({ project, source, run }: RunRef) => `/project/${path(project)}/run/${path(source, run)}`,
-  log: (ref: RunRef, log: LogTarget) => `${pages.run(ref)}/log?${target(log)}`,
-}
-
-export const apis = {
-  project: (project: string) => `/api/projects/${path(project)}`,
-  run: ({ project, source, run }: RunRef) => `/api/projects/${path(project)}/runs/${path(source, run)}`,
-  log: (ref: RunRef, log: LogTarget) => `${apis.run(ref)}/log?${target(log)}`,
-}
-
 export const COLORS: Record<Status, MantineColor> = {
   passed: "green",
   failed: "red",
   skipped: "yellow",
   running: "blue",
   pending: "gray",
-}
-
-export function errorTitle(exception: string) {
-  const lines = exception.split("\n").filter((line) => line.trim())
-  return (lines.find((line) => line.startsWith("E ")) ?? lines.at(-1) ?? "").replace(/^E\s+/, "").trim()
 }
 
 export function hash(text: string) {

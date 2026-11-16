@@ -2,7 +2,7 @@ import { ActionIcon, Group, Text, Tooltip } from "@mantine/core"
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react"
 import useSWR from "swr"
 import { useLocation } from "wouter"
-import { apis, pages, type RunRef } from "@/lib/client"
+import { apis, pages, type RunRef } from "@/lib/urls"
 
 export function FailureNavigation({ run, test }: { run: RunRef; test: string }) {
   const { data: failed = [] } = useSWR<string[]>(`${apis.run(run)}/failed`)

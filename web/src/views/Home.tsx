@@ -7,9 +7,10 @@ import { useState } from "react"
 import { Link } from "wouter"
 import { ProjectActions, usePins } from "@/components/ProjectActions"
 import { RunBar } from "@/components/RunBar"
-import { pages, useStream } from "@/lib/client"
+import { useStream } from "@/lib/client"
 import { ago, useNow } from "@/lib/format"
 import type { ProjectInfo, Projects } from "@/lib/types"
+import { apis, pages } from "@/lib/urls"
 
 function ProjectCard({ project }: { project: ProjectInfo }) {
   return (
@@ -65,7 +66,7 @@ function ProjectCard({ project }: { project: ProjectInfo }) {
 }
 
 export default function Home() {
-  const { data, error, refreshing } = useStream<Projects>("/api/projects")
+  const { data, error, refreshing } = useStream<Projects>(apis.projects)
   useNow()
   const [search, setSearch] = useState("")
   const [pins] = usePins()

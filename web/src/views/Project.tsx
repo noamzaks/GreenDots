@@ -5,12 +5,13 @@ import { useDocumentTitle } from "@mantine/hooks"
 import { Link, useLocation } from "wouter"
 import { ProjectActions } from "@/components/ProjectActions"
 import { describe, RunBar } from "@/components/RunBar"
-import { apis, COLORS, pages, useStream } from "@/lib/client"
+import { COLORS, useStream } from "@/lib/client"
 import { ago, plural, took, useNow } from "@/lib/format"
 import { useProgressive } from "@/lib/progressive"
 import { useParam } from "@/lib/router"
 import { useTitle } from "@/lib/titles"
 import type { ProjectRuns } from "@/lib/types"
+import { apis, pages } from "@/lib/urls"
 
 const number = { fontVariantNumeric: "tabular-nums", textAlign: "right" } as const
 

@@ -3,8 +3,8 @@
 import { useLocalStorage } from "@mantine/hooks"
 import confetti from "canvas-confetti"
 import { useEffect, useRef } from "react"
-import type { RunRef } from "./client"
 import type { Summary } from "./types"
+import type { RunRef } from "./urls"
 
 const HAPPY = ["🎉", "🥳", "🚀", "🌈", "🍾", "🟢"]
 const SAD = ["💥", "🔥", "😱", "🐛", "🚨", "🔴"]

@@ -1,11 +1,10 @@
 import { Alert, Box, Text } from "@mantine/core"
 import { IconAlertTriangle } from "@tabler/icons-react"
-import { errorTitle } from "@/lib/client"
-
-const location = (traceback: string) => /^(\S+:\d+): \w+/.exec(traceback.trim().split("\n").at(-1) ?? "")?.[1]
+import { errorTitle, failureLocation } from "@/lib/failures"
 
 export function Traceback({ title, traceback, onClose }: { title?: string; traceback: string; onClose?: () => void }) {
-  const where = location(traceback)
+  const location = failureLocation(traceback)
+  const where = location && `${location.path}:${location.line}`
   return (
     <Alert
       color="red"

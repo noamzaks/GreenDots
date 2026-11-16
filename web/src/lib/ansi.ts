@@ -1,7 +1,5 @@
 import type { CSSProperties } from "react"
-
-// biome-ignore lint/suspicious/noControlCharactersInRegex: escapes are what it's looking for
-const ESCAPE = /\x1b\[([\d;:]*)([\x40-\x7e])|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[^[\]]/g
+import { ESCAPE } from "./escapes"
 
 const BASIC = ["dark-4", "red-6", "green-6", "yellow-6", "blue-6", "grape-6", "cyan-6", "gray-5"]
 const BRIGHT = ["dark-2", "red-4", "green-4", "yellow-4", "blue-4", "grape-4", "cyan-4", "gray-3"]
@@ -72,5 +70,3 @@ export function ansi(text: string): { text: string; style?: CSSProperties }[] {
   if (last < text.length) pieces.push({ text: text.slice(last), style: css(state) })
   return pieces
 }
-
-export const plain = (text: string) => (text.includes("\x1b") ? text.replace(ESCAPE, "") : text)

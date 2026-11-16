@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
-import { errorTitle, hash } from "../src/lib/client"
+import { hash } from "../src/lib/client"
+import { errorTitle, failureLocation } from "../src/lib/failures"
 import { buildGrids, splitMatrices } from "../src/lib/grid"
 import type { PlanTest } from "../src/lib/types"
 
@@ -75,6 +76,8 @@ test("groups errors by their pytest headline", () => {
   const exception = "def test():\n>   assert x\nE   AssertionError: boom\nE   more\n\nt.py:3: AssertionError"
   expect(errorTitle(exception)).toBe("AssertionError: boom")
   expect(errorTitle("Traceback...\nValueError: nope\n")).toBe("ValueError: nope")
+  expect(failureLocation(exception)).toEqual({ path: "t.py", line: 3 })
+  expect(failureLocation("Traceback...\nValueError: nope\n")).toBeUndefined()
   expect(hash("a")).toBe(hash("a"))
   expect(hash("a")).not.toBe(hash("b"))
 })

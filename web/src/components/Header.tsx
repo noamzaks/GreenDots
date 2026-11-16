@@ -14,9 +14,9 @@ import {
 import { useMediaQuery } from "@mantine/hooks"
 import { IconActivity, IconMoon, IconSettings, IconSun } from "@tabler/icons-react"
 import { Link, useLocation, useSearchParams } from "wouter"
-import { pages } from "@/lib/client"
 import { decode } from "@/lib/router"
 import { useTitles } from "@/lib/titles"
+import { pages } from "@/lib/urls"
 
 function useCrumbs(): [string, string?][] {
   const [location] = useLocation()

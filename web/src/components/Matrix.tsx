@@ -4,11 +4,12 @@ import { Badge, Box, Code, Group, Paper, Stack, Text, useComputedColorScheme, us
 import { useDebouncedValue, useLocalStorage } from "@mantine/hooks"
 import { type RefObject, useEffect, useId, useMemo, useRef, useState } from "react"
 import useSWR from "swr"
-import { apis, COLORS, type RunRef } from "@/lib/client"
+import { COLORS } from "@/lib/client"
 import { clock, took } from "@/lib/format"
 import type { Grid } from "@/lib/grid"
 import { mod } from "@/lib/platform"
 import type { LogChunk, PlanTest, TestState } from "@/lib/types"
+import { apis, type RunRef } from "@/lib/urls"
 
 const PENDING: TestState = { status: "pending" }
 export const ERROR_PALETTE = ["cyan", "pink", "lime", "indigo", "teal", "orange", "violet", "grape"]

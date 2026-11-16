@@ -1,7 +1,7 @@
 import { ActionIcon, Group, Tooltip } from "@mantine/core"
 import { useLocalStorage } from "@mantine/hooks"
 import { IconPin, IconPinFilled, IconRefresh } from "@tabler/icons-react"
-import { apis } from "@/lib/client"
+import { apis } from "@/lib/urls"
 
 export function usePins() {
   const [pins, setPins] = useLocalStorage<string[]>({ key: "greendots-pinned", defaultValue: [] })

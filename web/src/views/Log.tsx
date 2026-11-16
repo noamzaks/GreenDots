@@ -35,11 +35,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import { FailureNavigation } from "@/components/FailureNavigation"
 import { LEVELS, LogLine as Line } from "@/components/LogLine"
-import { plain } from "@/lib/ansi"
-import { COLORS, type LogTarget, pages, type RunRef, useLog } from "@/lib/client"
+import { COLORS, useLog } from "@/lib/client"
+import { plain } from "@/lib/escapes"
 import { took } from "@/lib/format"
 import { useQueryParam, useRunRef } from "@/lib/router"
 import type { TestState } from "@/lib/types"
+import { type LogTarget, pages, type RunRef } from "@/lib/urls"
 
 const FIRST_INDEX = 1_000_000_000
 

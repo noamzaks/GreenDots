@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
-import { ansi, plain } from "../src/lib/ansi"
+import { ansi } from "../src/lib/ansi"
+import { plain } from "../src/lib/escapes"
 
 test("styles text the way a terminal shows it, and drops other escapes", () => {
   expect(ansi("plain")).toEqual([{ text: "plain" }])
