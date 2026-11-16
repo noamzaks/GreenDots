@@ -30,7 +30,6 @@ type Props = {
   onShowCollectErrors: () => void
 }
 
-/** Failures grouped by their message; hovering one highlights its tests, clicking one filters to them. */
 export function ErrorsDrawer(props: Props) {
   const {
     opened,
@@ -90,7 +89,12 @@ export function ErrorsDrawer(props: Props) {
               onClick={() => onPick(id)}
             >
               <Group wrap="nowrap" align="start" gap="xs">
-                <ColorSwatch color={colors.get(id) ?? "red"} size={14} mt={3} style={{ flexShrink: 0 }} />
+                <ColorSwatch
+                  color={`var(--mantine-color-${colors.get(id) ?? "red"}-5)`}
+                  size={14}
+                  mt={3}
+                  style={{ flexShrink: 0 }}
+                />
                 <Badge color="gray" variant="outline" style={{ flexShrink: 0 }}>
                   {count.toLocaleString()}
                 </Badge>

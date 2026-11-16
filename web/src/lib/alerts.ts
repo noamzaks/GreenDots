@@ -19,13 +19,12 @@ export function useNotificationsSetting() {
   return [enabled && typeof Notification !== "undefined" && Notification.permission === "granted", toggle] as const
 }
 
-/** Notifies on the first failure and when the run finishes, and throws confetti when everything passed. */
 export function useRunAlerts({ project, source, run }: RunRef, summary: Summary | undefined, notify: boolean) {
   const previous = useRef<Summary>(undefined)
   useEffect(() => {
     const before = previous.current
     previous.current = summary
-    if (!before || !summary) return // only for changes seen live, not on page load
+    if (!before || !summary) return
     const name = `${run} (${project}, ${source})`
     const counts = `${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped`
     const send = (title: string, body: string) =>

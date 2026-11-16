@@ -22,7 +22,6 @@
   clip-path: inset(50%);
 }
 
-/* readable (WCAG AA) dimmed text and light badges */
 :root[data-mantine-color-scheme="light"] {
   --mantine-color-dimmed: var(--mantine-color-gray-7);
 }
@@ -30,7 +29,6 @@
   --mantine-color-dimmed: var(--mantine-color-dark-1);
 }
 
-/* native scrollbars and form controls in the scheme's colors */
 :root[data-mantine-color-scheme="light"] {
   color-scheme: light;
 }

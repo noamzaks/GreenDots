@@ -1,15 +1,12 @@
 import type { CSSProperties } from "react"
 
-/** Escape sequences: SGR (`ESC[...m`, which styles text) and the rest (cursor moves, titles...), which are dropped. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: escapes are what it's looking for
 const ESCAPE = /\x1b\[([\d;:]*)([\x40-\x7e])|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[^[\]]/g
 
-// the 16 terminal colors, as Mantine colors so they suit both color schemes
 const BASIC = ["dark-4", "red-6", "green-6", "yellow-6", "blue-6", "grape-6", "cyan-6", "gray-5"]
 const BRIGHT = ["dark-2", "red-4", "green-4", "yellow-4", "blue-4", "grape-4", "cyan-4", "gray-3"]
 const basic = (index: number) => `var(--mantine-color-${(index < 8 ? BASIC : BRIGHT)[index % 8]})`
 
-/** One of the 256 colors: the 16 basic ones, a 6×6×6 cube, then 24 grays. */
 function color256(n: number) {
   if (n < 16) return basic(n)
   if (n >= 232) return `rgb(${Array(3).fill(8 + (n - 232) * 10)})`
@@ -24,7 +21,6 @@ function apply(state: State, params: string): State {
   const next = { ...state }
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i]
-    // 38 and 48 take a color: 5;n (256 colors) or 2;r;g;b
     const extended = () => {
       const color =
         codes[i + 1] === 5 ? color256(codes[i + 2]) : `rgb(${codes[i + 2]}, ${codes[i + 3]}, ${codes[i + 4]})`
@@ -63,7 +59,6 @@ const css = ({ fg, bg, bold, dim, italic, underline }: State): CSSProperties | u
       }
     : undefined
 
-/** Text with ANSI escapes (e.g. a colored terminal's output), as pieces styled the way a terminal would show them. */
 export function ansi(text: string): { text: string; style?: CSSProperties }[] {
   if (!text.includes("\x1b")) return [{ text }]
   const pieces: { text: string; style?: CSSProperties }[] = []
@@ -78,5 +73,4 @@ export function ansi(text: string): { text: string; style?: CSSProperties }[] {
   return pieces
 }
 
-/** The text without its escapes, e.g. to search it. */
 export const plain = (text: string) => (text.includes("\x1b") ? text.replace(ESCAPE, "") : text)

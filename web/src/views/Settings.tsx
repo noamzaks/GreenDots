@@ -22,71 +22,28 @@ import useSWR from "swr"
 import type { Config } from "@/lib/config"
 import { bytes } from "@/lib/format"
 
-type Saved = { config: Config; path: string }
+type Schema = { type?: string; description?: string; properties?: Record<string, Schema> }
+type Saved = { config: Config; path: string; schema: Schema }
+type Field = { path: string[]; schema: Schema }
+type Tree = Record<string, unknown>
 
-/** A numeric setting: `section.key`, with a label, unit and help text. */
-type Field = {
-  section: "polling" | "filesystem" | "logs" | "server" | "cache"
-  key: string
-  label: string
-  unit: string
-  help?: string
+function fields(schema: Schema, path: string[] = []): Field[] {
+  return Object.entries(schema.properties ?? {}).flatMap(([key, property]) => {
+    if (property.type === "object") return fields(property, [...path, key])
+    return property.description ? [{ path: [...path, key], schema: property }] : []
+  })
 }
 
-const FIELDS: Field[] = [
-  { section: "polling", key: "run", label: "Check changing runs every", unit: "s" },
-  { section: "polling", key: "slowAfter", label: "Check less often after no changes for", unit: "s" },
-  { section: "polling", key: "slowRun", label: "... and then check every", unit: "s" },
-  {
-    section: "polling",
-    key: "stopAfter",
-    label: "Stop checking after no changes for",
-    unit: "s",
-    help: "Until asked to check again",
-  },
-  {
-    section: "polling",
-    key: "list",
-    label: "List viewed or synced projects, or ones with runs in progress, every",
-    unit: "s",
-  },
-  { section: "polling", key: "browse", label: "List other projects and sources every", unit: "s" },
-  { section: "polling", key: "recentRuns", label: "Latest runs kept up to date per synced project", unit: "" },
-  { section: "filesystem", key: "concurrency", label: "Operations on the sources at a time", unit: "" },
-  {
-    section: "filesystem",
-    key: "rate",
-    label: "Background operations a second, at most",
-    unit: "",
-    help: "Keeping synced runs nobody has open up to date: one at a time, after the rest (0: no limit)",
-  },
-  { section: "filesystem", key: "timeout", label: "Give up on an operation after", unit: "s" },
-  { section: "filesystem", key: "chunk", label: "Read files in pieces of", unit: "KB" },
-  {
-    section: "cache",
-    key: "size",
-    label: "Keep finished runs' files on disk, up to",
-    unit: "MB",
-    help: "So the share is read once for them; the runs used least recently go first",
-  },
-  { section: "logs", key: "window", label: "Read logs in pieces of", unit: "KB" },
-  { section: "logs", key: "preview", label: "Show long lines up to", unit: "KB", help: "The rest opens in a viewer" },
-  { section: "server", key: "port", label: "Port", unit: "", help: "Takes effect when the server restarts" },
-]
+const get = (config: Config, path: string[]) => path.reduce((tree: Tree, key) => tree[key] as Tree, config) as unknown
+function set(config: Config, path: string[], value: unknown) {
+  const parent = path.slice(0, -1).reduce((tree: Tree, key) => tree[key] as Tree, config)
+  parent[path[path.length - 1]] = value
+}
 
 export default function SettingsPage() {
   const { data, mutate } = useSWR<Saved>("/api/config")
   const cache = useSWR<{ dir: string; bytes: number }>("/api/cache")
   const [clearing, setClearing] = useState(false)
-  const clear = async () => {
-    setClearing(true)
-    await cache
-      .mutate(
-        fetch("/api/cache", { method: "DELETE" }).then((response) => response.json()),
-        { revalidate: false },
-      )
-      .finally(() => setClearing(false))
-  }
   const [draft, setDraft] = useState<Config>()
   const [status, setStatus] = useState<{ error?: string; saved?: boolean }>({})
   useDocumentTitle("Settings · GreenDots")
@@ -106,28 +63,30 @@ export default function SettingsPage() {
     setDraft(undefined)
     setStatus({ saved: true })
   }
+  const clear = async () => {
+    setClearing(true)
+    const response = await fetch("/api/cache", { method: "DELETE" })
+    await cache.mutate(await response.json(), { revalidate: false })
+    setClearing(false)
+  }
   return (
     <Stack maw={900} mx="auto" gap="lg">
       <Group justify="space-between" align="baseline">
         <Title order={2}>Settings</Title>
-        <Text size="sm" c="dimmed">
-          Saved in <Code>{data.path}</Code>
-        </Text>
+        <Code>{data.path}</Code>
       </Group>
-      <Fieldset legend="Sources: directories holding <project>/<run>/, e.g. a local one and a network share">
+      <Fieldset legend="Sources">
         <Stack gap="xs">
           {config.sources.map((source, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: sources are edited in place
-            <Group key={index} gap="xs" wrap="nowrap" align="start">
+            <Group key={index} gap="xs" wrap="nowrap">
               <TextInput
                 w={160}
                 aria-label="Name"
                 placeholder="network"
                 value={source.name}
                 onChange={(event) =>
-                  change((c) => {
-                    c.sources[index].name = event.currentTarget.value
-                  })
+                  change((c) => set(c, ["sources", String(index), "name"], event.currentTarget.value))
                 }
               />
               <TextInput
@@ -136,16 +95,14 @@ export default function SettingsPage() {
                 placeholder="/media/greendots"
                 value={source.path}
                 onChange={(event) =>
-                  change((c) => {
-                    c.sources[index].path = event.currentTarget.value
-                  })
+                  change((c) => set(c, ["sources", String(index), "path"], event.currentTarget.value))
                 }
               />
               <ActionIcon
                 variant="subtle"
                 color="gray"
                 size="lg"
-                aria-label="Remove the source"
+                aria-label="Delete"
                 onClick={() => change((c) => void c.sources.splice(index, 1))}
               >
                 <IconTrash size={18} />
@@ -158,74 +115,39 @@ export default function SettingsPage() {
             w="fit-content"
             onClick={() => change((c) => void c.sources.push({ name: "", path: "" }))}
           >
-            Add a source
+            Add
           </Button>
         </Stack>
       </Fieldset>
-      <Fieldset legend="Polling, filesystem, cache and logs">
+      <Fieldset legend="Options">
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          {FIELDS.map(({ section, key, label, unit, help }) => (
-            <NumberInput
-              key={`${section}.${key}`}
-              label={label}
-              description={help}
-              rightSection={
-                unit && (
-                  <Text size="xs" c="dimmed">
-                    {unit}
-                  </Text>
-                )
-              }
-              min={0}
-              value={(config[section] as Record<string, number>)[key]}
-              onChange={(value) =>
-                change((c) => {
-                  ;(c[section] as Record<string, number>)[key] = Number(value)
-                })
-              }
-            />
-          ))}
-          <TextInput
-            label="Host"
-            description="Takes effect when the server restarts; 0.0.0.0 shares it with your network"
-            value={config.server.host}
-            onChange={(event) =>
-              change((c) => {
-                c.server.host = event.currentTarget.value
-              })
-            }
-          />
-          <TextInput
-            label="Cache directory"
-            description="Where finished runs are kept; takes effect when the server restarts"
-            placeholder="~/.cache/greendots"
-            value={config.cache.dir}
-            onChange={(event) =>
-              change((c) => {
-                c.cache.dir = event.currentTarget.value
-              })
-            }
-          />
-          <NumberInput
-            label="Activity entries kept"
-            min={100}
-            value={config.activity}
-            onChange={(value) =>
-              change((c) => {
-                c.activity = Number(value)
-              })
-            }
-          />
+          {fields(data.schema).map(({ path, schema }) =>
+            schema.type === "string" ? (
+              <TextInput
+                key={path.join(".")}
+                label={schema.description}
+                value={String(get(config, path))}
+                onChange={(event) => change((c) => set(c, path, event.currentTarget.value))}
+              />
+            ) : (
+              <NumberInput
+                key={path.join(".")}
+                label={schema.description}
+                min={0}
+                value={Number(get(config, path))}
+                onChange={(value) => change((c) => set(c, path, Number(value)))}
+              />
+            ),
+          )}
         </SimpleGrid>
       </Fieldset>
       <Fieldset legend="Cache">
         <Group justify="space-between">
           <Text size="sm">
-            Finished runs are kept in <Code>{cache.data?.dir ?? "…"}</Code>
-            {cache.data && `, taking ${bytes(cache.data.bytes)}`}, so the share is read once for them.
+            <Code>{cache.data?.dir ?? "…"}</Code> {cache.data && bytes(cache.data.bytes)}
           </Text>
           <Button variant="light" color="red" loading={clearing} onClick={clear}>
-            Clear the cache
+            Clear
           </Button>
         </Group>
       </Fieldset>
@@ -242,7 +164,7 @@ export default function SettingsPage() {
         </Button>
         {draft && (
           <Button variant="default" onClick={() => setDraft(undefined)}>
-            Discard changes
+            Discard
           </Button>
         )}
         {status.saved && (

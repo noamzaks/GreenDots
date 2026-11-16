@@ -1,52 +1,57 @@
-import type { NextRequest } from "next/server"
-import { eventStream, Serialized } from "@/lib/api"
+import { api, eventStream, findRun, notFound, streaming } from "@/lib/api"
+import type { Run } from "@/lib/run"
 import { store } from "@/lib/store"
 import type { RunUpdate } from "@/lib/types"
 
-type Params = RouteContext<"/api/projects/[project]/runs/[source]/[run]">
+type Sent = { version: number; planVersion: number; rest: string }
 
-/** A run: everything first, then the tests that changed (and the plan, if it changed), as they change. */
-export async function GET(request: NextRequest, ctx: Params) {
-  const { project, source, run: name } = await ctx.params
-  const run = store().run(project, source, name)
-  if (!run) return Response.json({ error: "no such run" }, { status: 404 })
+function update(run: Run, sent?: Sent): RunUpdate {
+  const { plan } = run
+  return {
+    full: !sent,
+    version: run.version,
+    planVersion: run.planVersion,
+    title: run.title,
+    plan:
+      plan && run.planVersion !== sent?.planVersion
+        ? { ...plan, tests: plan.tests.map(({ log: _, ...test }) => test) }
+        : undefined,
+    summary: run.summary(),
+    polling: store().polling(run),
+    tests: run.changes(sent?.version ?? -1),
+  }
+}
+
+function current(run: Run): Sent {
+  const rest = JSON.stringify([run.title, run.summary(), store().polling(run)])
+  return { version: run.version, planVersion: run.planVersion, rest }
+}
+
+function full(run: Run) {
+  const key = JSON.stringify(current(run))
+  if (run.full?.key !== key) run.full = { key, json: JSON.stringify(update(run)) }
+  return run.full.json
+}
+
+export const GET = api(async (request, context: RouteContext<"/api/projects/[project]/runs/[source]/[run]">) => {
+  const run = await findRun(context.params)
+  if (!run) return notFound("run")
+  if (!streaming(request)) {
+    if (!run.plan) await run.sync()
+    if (!run.plan) return Response.json({ waiting: true })
+    return new Response(full(run), { headers: { "content-type": "application/json" } })
+  }
   return eventStream(request, async (send, signal) => {
     run.viewers++
     try {
-      let sent: { version: number; planVersion: number; rest: string } | undefined
+      let sent: Sent | undefined
       while (!signal.aborted) {
         run.lastAccess = Date.now()
-        if (!run.plan) await run.syncing?.catch(() => {}) // its first read, to tell loading from not started
-        if (!run.plan) send({ waiting: true })
-        else {
-          const { version, planVersion, title, plan } = run
-          const summary = run.summary()
-          const polling = store().polling(run)
-          const rest = JSON.stringify([title, summary, polling])
-          if (!sent || version !== sent.version || planVersion !== sent.planVersion || rest !== sent.rest) {
-            const update = (): RunUpdate => ({
-              full: !sent,
-              version,
-              planVersion,
-              title,
-              // without the tests' log files, which browsers don't need
-              plan:
-                planVersion !== sent?.planVersion
-                  ? { ...plan, tests: plan.tests.map(({ log: _, ...test }) => test) }
-                  : undefined,
-              summary,
-              polling,
-              tests: run.changes(sent?.version ?? -1),
-            })
-            if (sent) send(update())
-            else {
-              // everything: serialized once per version, however many clients open it
-              const key = `${version}/${planVersion}/${rest}`
-              if (run.full?.key !== key) run.full = { key, json: new Serialized(JSON.stringify(update())) }
-              send(run.full.json)
-            }
-            sent = { version, planVersion, rest }
-          }
+        if (!run.plan) await Promise.allSettled([run.syncing])
+        if (!run.plan) send(JSON.stringify({ waiting: true }))
+        else if (JSON.stringify(current(run)) !== JSON.stringify(sent)) {
+          send(sent ? JSON.stringify(update(run, sent)) : full(run))
+          sent = current(run)
         }
         await store().changed.wait(25_000, signal)
       }
@@ -54,4 +59,4 @@ export async function GET(request: NextRequest, ctx: Params) {
       run.viewers--
     }
   })
-}
+})

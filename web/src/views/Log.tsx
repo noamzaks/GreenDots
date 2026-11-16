@@ -35,14 +35,13 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import { FailureNavigation } from "@/components/FailureNavigation"
 import { LEVELS, LogLine as Line } from "@/components/LogLine"
-import { MessageViewer } from "@/components/MessageViewer"
 import { plain } from "@/lib/ansi"
-import { apis, COLORS, type LogTarget, pages, type RunRef, useLog } from "@/lib/client"
+import { COLORS, type LogTarget, pages, type RunRef, useLog } from "@/lib/client"
+import { took } from "@/lib/format"
 import { useQueryParam, useRunRef } from "@/lib/router"
-import { clock, took } from "@/lib/time"
-import type { LogLine, TestState } from "@/lib/types"
+import type { TestState } from "@/lib/types"
 
-const FIRST_INDEX = 1_000_000_000 // Virtuoso's index of the first loaded line; older lines get smaller ones
+const FIRST_INDEX = 1_000_000_000
 
 export default function LogPage() {
   const ref = useRunRef()
@@ -58,7 +57,6 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
   const log = useLog(ref, target)
   const list = useRef<VirtuosoHandle>(null)
   const [atBottom, setAtBottom] = useState(true)
-  // the end of the log is followed until it's scrolled up (new lines only ever move it down)
   const stick = useRef(true)
   const scrollTop = useRef(0)
   const scroller = (element: HTMLElement | Window | null) => {
@@ -68,14 +66,14 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
       scrollTop.current = element.scrollTop
     }
   }
-  const status = log.refreshing ? undefined : log.test?.status // changes seen live only, not since it was cached
+  const status = log.refreshing ? undefined : log.test?.status
   const before = useRef(status)
   useEffect(() => {
     if (status === "passed" && (before.current === "running" || before.current === "pending"))
       confetti({ particleCount: 150, spread: 90, origin: { y: 0.3 } })
     before.current = status
   }, [status])
-  const [settledAtBottom] = useDebouncedValue(atBottom, 400) // no flashing "Latest" while loading
+  const [settledAtBottom] = useDebouncedValue(atBottom, 400)
   const [search, setSearch] = useQueryParam("search")
   const [debouncedSearch] = useDebouncedValue(search ?? "", 150)
   const [hiddenLevels, setHiddenLevels] = useLocalStorage<string[]>({
@@ -87,10 +85,9 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
     defaultValue: [],
   })
   const [timestamps, setTimestamps] = useLocalStorage({ key: "greendots-timestamps", defaultValue: true })
-  const [expanded, setExpanded] = useState<LogLine>()
   const stacked = useMediaQuery("(max-width: 48em)") ?? false
   const title = session !== null ? `Session log of worker ${session}` : (test ?? "")
-  useHotkeys([["Escape", () => !expanded && window.history.back()]])
+  useHotkeys([["Escape", () => window.history.back()]])
 
   const levels = useMemo(() => {
     const seen = new Set(log.lines.map((line) => line.level))
@@ -117,9 +114,8 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
   const filterKey = `${hiddenLevels}|${hiddenLoggers}|${debouncedSearch}`
   const hiddenCount = hiddenLoggers.filter((logger) => loggers.includes(logger)).length
   const percent = log.size ? (100 * (log.size - log.start)) / log.size : 100
-  const coverage = percent < 1 ? Number(percent.toPrecision(1)) : Math.round(percent) // e.g. 0.3, not 0
+  const coverage = percent < 1 ? Number(percent.toPrecision(1)) : Math.round(percent)
 
-  // keep loading older lines until the view is filled (e.g. when the tail is a single huge line)
   const { loaded, start, lines, loadOlder } = log
   useEffect(() => {
     if (loaded && start > 0 && lines.length < 100) loadOlder()
@@ -251,7 +247,7 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
         ) : (
           <Virtuoso
             ref={list}
-            key={`${filterKey}|${log.tailStart}`} // from the end again when the whole log is sent again
+            key={`${filterKey}|${log.tailStart}`}
             scrollerRef={scroller}
             data={shown}
             firstItemIndex={firstItemIndex}
@@ -302,7 +298,6 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
                   loggerWidth={loggerWidth}
                   stacked={stacked}
                   search={debouncedSearch}
-                  onExpand={setExpanded}
                 />
               )
             }}
@@ -324,18 +319,12 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
           </Affix>
         )}
       </Box>
-      <MessageViewer
-        url={expanded && `${apis.log(ref, target, "/line")}&offset=${expanded.offset}`}
-        title={expanded && `${expanded.name || "line"} · ${expanded.time ? clock(expanded.time) : ""}`}
-        onClose={() => setExpanded(undefined)}
-      />
     </Stack>
   )
 }
 
 const ICONS = { passed: IconCheck, failed: IconX, skipped: IconPlayerSkipForward, pending: IconClock }
 
-/** A test's status, big: how long it took, why it was skipped, or how far along it is. */
 function TestStatus({ test }: { test: TestState }) {
   const Icon = test.status === "running" ? undefined : ICONS[test.status]
   const label =

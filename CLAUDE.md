@@ -37,10 +37,13 @@ example-data/local` writes ~1,500 runs (huge, broken, odd logs), and `--live` th
   (pins, density, layout) go in localStorage.
 - **Code style.**
   - Concise code that reads like its surroundings.
-  - Short comments, only where they say something the code doesn't.
+  - No comments: explanations go in the commit message.
   - No underscores in file or directory names.
   - Python must pass ruff, `mypy --strict` and pyright.
   - Biome formats the web app.
+- **Scriptable.** Every endpoint answers JSON, and streams the same JSON as server-sent events when asked to
+  (`Accept: text/event-stream`). Document each one in `web/src/app/api/route.ts` (served at `/api` and `/llms.txt`)
+  and keep `skills/greendots/SKILL.md` up to date.
 - **UI.**
   - Mantine components, consistent spacing and colors.
   - Client-side routing (wouter), with URLs like `/project/:project/run/:source/:run`.

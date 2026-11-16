@@ -48,11 +48,10 @@ import { FilterHelp, Shortcuts } from "@/components/RunHelp"
 import { Traceback } from "@/components/Traceback"
 import { useNotificationsSetting, useRunAlerts } from "@/lib/alerts"
 import { apis, COLORS, errorTitle, hash, pages, type RunRef, useRun } from "@/lib/client"
-import { plural } from "@/lib/format"
+import { ago, plural, took } from "@/lib/format"
 import { buildGrids } from "@/lib/grid"
 import { mod } from "@/lib/platform"
 import { useQueryParam, useRunRef } from "@/lib/router"
-import { ago, took } from "@/lib/time"
 import { useTitle } from "@/lib/titles"
 import { STATUSES, type Status } from "@/lib/types"
 
@@ -70,7 +69,7 @@ function RunView(ref: RunRef) {
   const { plan, tests, summary, title, polling, error, waiting, refreshing } = useRun(ref, notify)
   useDocumentTitle(`${title ?? run} (${source}) · ${project} · GreenDots`)
   useTitle(pages.run(ref), title)
-  useRunAlerts(ref, refreshing ? undefined : summary, notify) // changes seen live only
+  useRunAlerts(ref, refreshing ? undefined : summary, notify)
   const [q, setQuery] = useQueryParam("q")
   const query = q ?? ""
   const [errorsParam, setErrorsParam] = useQueryParam("errors")
@@ -88,7 +87,6 @@ function RunView(ref: RunRef) {
   })
   const mobile = useMediaQuery("(max-width: 48em)")
   const cell = DENSITIES[density] ?? 22
-  // how many dots fit across (next to the row labels), for wrapping suites without row params
   const columns = Math.floor((useViewportSize().width - (showErrors && !mobile ? 440 : 0) - 240) / cell)
   const filterInput = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -109,7 +107,6 @@ function RunView(ref: RunRef) {
     }
   }, [debouncedQuery])
 
-  // failures, grouped by their headline, most common first
   const { errors, errorOf, errorColors } = useMemo(() => {
     const groups = new Map<string, { title: string; example: string; count: number }>()
     const errorOf = new Map<string, string>()
@@ -122,12 +119,10 @@ function RunView(ref: RunRef) {
       errorOf.set(id, key)
     }
     const errors = [...groups].sort(([, a], [, b]) => b.count - a.count)
-    const palette = (rank: number) => ERROR_PALETTE[rank % ERROR_PALETTE.length]
-    const errorColors = new Map(errors.map(([key], rank) => [key, `var(--mantine-color-${palette(rank)}-5)`]))
+    const errorColors = new Map(errors.map(([key], rank) => [key, ERROR_PALETTE[rank % ERROR_PALETTE.length]]))
     return { errors, errorOf, errorColors }
   }, [tests])
 
-  // the layout only depends on test states while filtering
   const filtering = useMemo(
     () => filter.parsed && { parsed: filter.parsed, tests, errorOf, titles: new Map(errors) },
     [filter.parsed, tests, errorOf, errors],
@@ -141,7 +136,6 @@ function RunView(ref: RunRef) {
         const state = tests.get(test.id)
         const error = errorOf.get(test.id)
         const fields = { id: test.id, name: test.name, module: test.module, status: state?.status ?? "pending" }
-        // as pytest -k matches tests: the names of their nodes, markers and other keywords
         const keywords = [
           ...test.id.split("::")[0].split("/"),
           ...test.id.split("::").slice(1),
@@ -154,11 +148,6 @@ function RunView(ref: RunRef) {
     )
   }, [plan, filtering, columns])
   const params = useMemo(() => [...new Set(plan?.tests.flatMap((test) => Object.keys(test.params)))], [plan])
-  const canvasColors = useMemo(() => {
-    // the canvas needs real colors, not CSS variables
-    const style = getComputedStyle(document.documentElement)
-    return new Map([...errorColors].map(([key, color]) => [key, style.getPropertyValue(color.slice(4, -1)) || color]))
-  }, [errorColors])
 
   if (!plan)
     return error || waiting ? (
@@ -397,7 +386,7 @@ function RunView(ref: RunRef) {
             gridTemplateColumns: `${layout.labels ? `${layout.labels}px` : "fit-content(320px)"} max-content`,
             gap: "24px 12px",
             alignContent: "start",
-            position: "relative", // so the matrices' visually hidden elements can't make the page scroll too
+            position: "relative",
             overflow: "auto",
             flex: 1,
             minHeight: 0,
@@ -411,7 +400,7 @@ function RunView(ref: RunRef) {
               scroller={scroller}
               tests={tests}
               errors={errorOf}
-              errorColors={canvasColors}
+              errorColors={errorColors}
               cell={cell}
               highlight={highlight}
               colorErrors={showErrors}

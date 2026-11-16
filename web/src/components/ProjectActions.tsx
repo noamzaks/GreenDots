@@ -3,7 +3,6 @@ import { useLocalStorage } from "@mantine/hooks"
 import { IconPin, IconPinFilled, IconRefresh } from "@tabler/icons-react"
 import { apis } from "@/lib/client"
 
-/** The projects pinned to the top, kept in this browser. */
 export function usePins() {
   const [pins, setPins] = useLocalStorage<string[]>({ key: "greendots-pinned", defaultValue: [] })
   const toggle = (project: string) =>
@@ -11,7 +10,6 @@ export function usePins() {
   return [pins, toggle] as const
 }
 
-/** Pin a project to the top, and sync its latest runs in the background (so they're always up to date). */
 export function ProjectActions({ project, synced }: { project: string; synced: boolean }) {
   const [pins, togglePin] = usePins()
   const pinned = pins.includes(project)

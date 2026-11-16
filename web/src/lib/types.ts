@@ -7,15 +7,15 @@ export type PlanTest = {
   name: string
   module: string
   params: Record<string, Param>
-  log?: string // its log file, in the run's directory (not sent to browsers)
-  keywords?: string[] // what pytest -k matches besides the names in the id (markers...), from newer plugins
+  log?: string
+  keywords?: string[]
 }
 export type Plan = {
   started_at?: number
   worker_count: number
   row_params: string[]
   tests: PlanTest[]
-  errors: { id: string; exception: string }[] // collection errors
+  errors: { id: string; exception: string }[]
 }
 
 export type TestState = {
@@ -35,7 +35,6 @@ export type StatusEvent = {
   exception?: string
   reason?: string
   percentage?: number
-  // plan_update
   row_params?: string[]
   name?: string
   module?: string
@@ -47,10 +46,9 @@ export type Summary = Record<Status, number> & {
   done: boolean
   started?: number
   ended?: number
-  updated?: number // when the run's files last changed (ms)
+  updated?: number
   collectErrors: number
 }
-/** How a run is checked for updates: often, rarely (no recent changes), not anymore, or not needed. */
 export type Polling = "live" | "slow" | "stopped" | "done"
 export type RunInfo = {
   source: string
@@ -62,14 +60,7 @@ export type RunInfo = {
 }
 export type ProjectInfo = { name: string; title?: string; synced: boolean; runs: RunInfo[] }
 export type Projects = { projects: ProjectInfo[]; errors: { source: string; error: string }[]; loading: boolean }
-export type ProjectRuns = {
-  name: string
-  title?: string
-  synced: boolean
-  runs: RunInfo[]
-  loading: boolean
-}
-/** A run stream's messages: everything first (and after reconnecting), then what changed. */
+export type ProjectRuns = ProjectInfo & { loading: boolean }
 export type RunUpdate = {
   version: number
   planVersion: number
@@ -81,24 +72,12 @@ export type RunUpdate = {
   full: boolean
 }
 
-/** A log line. Messages longer than a preview are cut, with `truncated` set; fetch the rest separately. */
-export type LogLine = {
-  offset: number // of the line in the log file
-  length: number // of the line, in bytes
-  name: string
-  level: string
-  time: number
-  message: string
-  truncated?: boolean
-}
+export type LogLine = { offset: number; name: string; level: string; time: number; message: string }
 export type LogChunk = { lines: LogLine[]; start: number; end: number; size: number; test?: TestState }
-/** A log stream's messages: the end of the log first, then lines as they're written. */
 export type LogUpdate = LogChunk & { full: boolean }
-export type MessageChunk = { text: string; start: number; next: number; done: boolean; total: number }
 
 type RawTest = Omit<PlanTest, "module" | "log"> & { log?: string; log_file?: string; module?: string }
 
-/** Accepts the original plugin's plan (tests grouped by module, `log_file`) and a flat list of tests. */
 export function normalizePlan(raw: {
   tests?: RawTest[]
   groups?: Record<string, RawTest[]>
@@ -107,7 +86,9 @@ export function normalizePlan(raw: {
   started_at?: number
   errors?: Plan["errors"]
 }): Plan {
-  const grouped = Object.entries(raw.groups ?? {}).flatMap(([module, tests]) => tests.map((t) => ({ ...t, module })))
+  const grouped = Object.entries(raw.groups ?? {}).flatMap(([module, tests]) =>
+    tests.map((test) => ({ ...test, module })),
+  )
   const tests = [...(raw.tests ?? []), ...grouped].map(({ log_file, log, module, ...test }) => ({
     ...test,
     params: test.params ?? {},

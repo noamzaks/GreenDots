@@ -4,7 +4,6 @@ import useSWR from "swr"
 import { useLocation } from "wouter"
 import { apis, pages, type RunRef } from "@/lib/client"
 
-/** Moves to the previous or next failed test of the run. */
 export function FailureNavigation({ run, test }: { run: RunRef; test: string }) {
   const { data: failed = [] } = useSWR<string[]>(`${apis.run(run)}/failed`)
   const [, navigate] = useLocation()

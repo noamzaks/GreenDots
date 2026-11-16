@@ -11,7 +11,6 @@ export type Grid = {
 
 const WIDE = 60
 
-/** A compact layout for suites without row params: rows of up to `width` dots per module, named on hover. */
 function byModule(tests: PlanTest[], width: number): Grid {
   const grid: Grid = { rowParams: [], rows: [], columns: [], groups: [], cells: [] }
   const modules = new Map<string, PlanTest[]>()
@@ -26,11 +25,6 @@ function byModule(tests: PlanTest[], width: number): Grid {
   return grid
 }
 
-/**
- * Splits a plan's tests into matrices, so tests that don't share params don't have to share one: first the tests
- * with the plan's row params, then, over and over, the tests with the param most of the rest have (its rows are the
- * params they all share), and last the tests without params.
- */
 export function splitMatrices(plan: Plan) {
   const has = (test: PlanTest, param: string) => test.params[param] !== undefined
   const matrices: { rowParams: string[]; tests: PlanTest[] }[] = []
@@ -57,14 +51,12 @@ export function splitMatrices(plan: Plan) {
   return matrices
 }
 
-/** Lays a plan's tests out as matrices of the ones `include`d (see `splitMatrices`); empty ones are left out. */
 export function buildGrids(plan: Plan, include: (test: PlanTest) => boolean = () => true, width = WIDE): Grid[] {
   return splitMatrices(plan)
     .map(({ rowParams, tests }) => buildGrid(tests.filter(include), rowParams, width))
     .filter((grid) => grid.cells.length > 0)
 }
 
-/** Lays tests out as a matrix: rows by `rowParams` values, columns by module, name and other params. */
 function buildGrid(tests: PlanTest[], rowParams: string[], width: number): Grid {
   const rows = new Map<string, number>()
   const columns = new Map<string, number>()

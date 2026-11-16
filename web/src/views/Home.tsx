@@ -8,7 +8,7 @@ import { Link } from "wouter"
 import { ProjectActions, usePins } from "@/components/ProjectActions"
 import { RunBar } from "@/components/RunBar"
 import { pages, useStream } from "@/lib/client"
-import { ago, useNow } from "@/lib/time"
+import { ago, useNow } from "@/lib/format"
 import type { ProjectInfo, Projects } from "@/lib/types"
 
 function ProjectCard({ project }: { project: ProjectInfo }) {
@@ -93,10 +93,6 @@ export default function Home() {
           aria-label="Search projects"
         />
       </Group>
-      <Text size="sm" c="dimmed" mt={-12}>
-        Pin (📌) projects to the top. Sync (↻) keeps the results of their latest runs up to date, even while you're
-        away.
-      </Text>
       {error && <Text c="red">{error}</Text>}
       {data?.errors.map(({ source, error }) => (
         <Alert key={source} color="red" title={`Can't read the ${source} source`} p="sm">

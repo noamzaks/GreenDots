@@ -1,9 +1,8 @@
-import { Box, Button, Divider, Group, Text } from "@mantine/core"
+import { Box, Divider, Group, Text } from "@mantine/core"
 import dayjs from "dayjs"
 import { memo } from "react"
 import { Ansi } from "@/components/Ansi"
-import { bytes } from "@/lib/format"
-import { clock } from "@/lib/time"
+import { clock } from "@/lib/format"
 import type { LogLine as Line } from "@/lib/types"
 
 const SHORT: Record<string, string> = { DEBUG: "DBG", INFO: "INF", WARNING: "WRN", ERROR: "ERR", CRITICAL: "CRT" }
@@ -25,18 +24,9 @@ type LineProps = {
   loggerWidth: number
   stacked: boolean
   search: string
-  onExpand: (line: Line) => void
 }
 
-export const LogLine = memo(function LogLine({
-  line,
-  date,
-  timestamps,
-  loggerWidth,
-  stacked,
-  search,
-  onExpand,
-}: LineProps) {
+export const LogLine = memo(function LogLine({ line, date, timestamps, loggerWidth, stacked, search }: LineProps) {
   const meta = (
     <>
       {timestamps && (
@@ -51,30 +41,6 @@ export const LogLine = memo(function LogLine({
         {line.name}
       </Text>
     </>
-  )
-  const message = (
-    <Box style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", minWidth: 0 }}>
-      <Box
-        style={
-          line.truncated
-            ? {
-                maxHeight: "8lh",
-                overflow: "hidden",
-                maskImage: "linear-gradient(to bottom, black 60%, transparent)",
-              }
-            : undefined
-        }
-      >
-        <Text span fz={12} ff="monospace">
-          <Ansi text={line.message} search={search} />
-        </Text>
-      </Box>
-      {line.truncated && (
-        <Button size="compact-xs" variant="light" mt={2} onClick={() => onExpand(line)}>
-          Show the whole line ({bytes(line.length)})
-        </Button>
-      )}
-    </Box>
   )
   return (
     <>
@@ -98,7 +64,9 @@ export const LogLine = memo(function LogLine({
         ) : (
           meta
         )}
-        {message}
+        <Text span fz={12} ff="monospace" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", minWidth: 0 }}>
+          <Ansi text={line.message} search={search} />
+        </Text>
       </Box>
     </>
   )

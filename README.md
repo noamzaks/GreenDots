@@ -121,7 +121,7 @@ Every key is optional:
   "server": { "host": "127.0.0.1", "port": 3000 },
   "polling": { "run": 1, "slowRun": 60, "slowAfter": 600, "stopAfter": 3600, "list": 10, "browse": 300, "recentRuns": 5 },
   "filesystem": { "concurrency": 8, "rate": 20, "timeout": 30, "chunk": 1024 },
-  "logs": { "window": 256, "preview": 16 },
+  "logs": { "window": 256 },
   "cache": { "dir": "", "size": 2048 },
   "activity": 5000
 }
@@ -148,8 +148,8 @@ it (it takes effect on restart).
 - **Session logs** show output from outside of tests (e.g. while importing test modules), per worker, and files that
   failed to collect are listed above the matrix.
 - **Logs** open at their end, load older lines as you scroll up, and follow new lines live. Filter by level and
-  logger, search, toggle timestamps, jump between failed tests; `Esc` goes back. No line is ever dropped: lines too
-  long to show inline open in a viewer that pages through them (and copies or downloads them), however big.
+  logger, search, toggle timestamps, jump between failed tests; `Esc` goes back. No line is ever dropped or cut,
+  however big.
 - **Activity** (the pulse icon) lists the latest filesystem operations, syncs and API requests, so you can see what
   GreenDots costs your share.
 - Projects and runs can have display names: put `name = "..."` in a `metadata.toml` in their directory.
@@ -317,7 +317,19 @@ The Activity page shows every filesystem operation. The rules:
   rest loads, and one bad source doesn't hide the others. `bun run start` also enlarges Node's I/O thread pool, so a hung share can't block
   it.
 
-The API is described at `/api`.
+## Use it from scripts and agents
+
+Everything the UI shows comes from a JSON API, described at `/api` (and `/llms.txt`, which the pages link to). The
+same URLs stream server-sent events when asked to (`Accept: text/event-stream`):
+
+```bash
+curl -s localhost:3000/api/projects
+curl -s localhost:3000/api/projects/demo/runs/local/run-1/failed
+curl -sg 'localhost:3000/api/projects/demo/runs/local/run-1/log?test=example/test_network.py::test_echo[aarch64-quic]'
+curl -sN -H 'Accept: text/event-stream' localhost:3000/api/projects/demo/runs/local/run-1
+```
+
+[`skills/greendots/SKILL.md`](skills/greendots/SKILL.md) is a skill that shows agents how to use it.
 
 ## Development
 
@@ -330,6 +342,6 @@ cd web && bun run dev                                       # the UI on http://l
 ```
 
 In `web/src`: `lib/` holds the logic (`store.ts` decides what to read when, `run.ts` tails one run, `logs.ts` reads
-logs of any size, `fs.ts` wraps the filesystem, `config.ts` describes the settings, `client.ts` has the browser's
-stream hooks), `views/` the pages (routed in the browser by `views/App.tsx`), `components/` the rest of the UI, and
+logs of any size, `fs.ts` queues operations on the share, `cache.ts` keeps finished runs on disk, `config.ts` describes,
+loads and saves the settings, `client.ts` has the browser's stream hooks), `views/` the pages (routed in the browser by `views/App.tsx`), `components/` the rest of the UI, and
 `app/api/` the HTTP API.

@@ -2,17 +2,16 @@
 
 import { useParams as useRouteParams, useSearchParams } from "wouter"
 
-/** A route param, decoded (wouter only decodes what `decodeURI` does). */
-export function useParam(name: string): string {
-  const value = (useRouteParams() as Record<string, string | undefined>)[name] ?? ""
+export function decode(part = "") {
   try {
-    return decodeURIComponent(value)
+    return decodeURIComponent(part)
   } catch {
-    return value
+    return part
   }
 }
 
-/** A query parameter, kept in the URL (replacing the history entry, like a filter field should). */
+export const useParam = (name: string) => decode((useRouteParams() as Record<string, string | undefined>)[name])
+
 export function useQueryParam(name: string): [string | null, (value: string | null) => void] {
   const [params, setParams] = useSearchParams()
   const set = (value: string | null) =>
@@ -28,7 +27,6 @@ export function useQueryParam(name: string): [string | null, (value: string | nu
   return [params.get(name), set]
 }
 
-/** The run a page is about, from its route. */
 export function useRunRef() {
   return { project: useParam("project"), source: useParam("source"), run: useParam("run") }
 }

@@ -2,7 +2,6 @@
 
 import { useEffect, useSyncExternalStore } from "react"
 
-/** Display names of projects and runs (from their metadata.toml), for the breadcrumbs. */
 const titles = new Map<string, string>()
 const listeners = new Set<() => void>()
 let version = 0

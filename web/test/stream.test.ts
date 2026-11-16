@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { follow } from "../src/lib/client"
 
-/** An EventSource the test drives: `fail()` gives up on it, as Firefox does when the network changes. */
 class FakeEventSource {
   static CLOSED = 2
   static opened: FakeEventSource[] = []
@@ -48,7 +47,7 @@ test("reopens a stream the browser gave up on, backing off while it keeps failin
   expect(FakeEventSource.opened).toHaveLength(2)
   FakeEventSource.opened[1].fail()
   vi.advanceTimersByTime(1000)
-  expect(FakeEventSource.opened).toHaveLength(2) // waits longer after failing again
+  expect(FakeEventSource.opened).toHaveLength(2)
   vi.advanceTimersByTime(1000)
   expect(FakeEventSource.opened).toHaveLength(3)
   FakeEventSource.opened[2].send({ version: 2 })
@@ -59,7 +58,7 @@ test("reopens a stream the browser gave up on, backing off while it keeps failin
 test("doesn't reopen a stream that is still reconnecting by itself, or that was closed", () => {
   const close = follow("/api/run", () => {})
   const source = FakeEventSource.opened[0]
-  source.readyState = 0 // the browser retries this one
+  source.readyState = 0
   source.onerror?.()
   vi.advanceTimersByTime(60_000)
   expect(FakeEventSource.opened).toHaveLength(1)

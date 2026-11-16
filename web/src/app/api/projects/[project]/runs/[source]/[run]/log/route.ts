@@ -1,37 +1,30 @@
-import type { NextRequest } from "next/server"
-import { eventStream, findLog } from "@/lib/api"
+import { api, eventStream, findLog, notFound, number, streaming } from "@/lib/api"
 import { store } from "@/lib/store"
-import type { LogUpdate } from "@/lib/types"
+import type { LogChunk, LogUpdate } from "@/lib/types"
 
 const isOver = (status?: string) => status !== undefined && status !== "running" && status !== "pending"
 
-/**
- * A log: its end first, then lines as they're written. The log is stat-ed at most once per poll interval
- * however many clients follow it, and not anymore once its test (or run) is over and it stopped growing.
- */
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/projects/[project]/runs/[source]/[run]/log">) {
-  const log = await findLog(request, ctx.params)
-  if (!log) return Response.json({ error: "no such log" }, { status: 404 })
+export const GET = api(async (request, context: RouteContext<"/api/projects/[project]/runs/[source]/[run]/log">) => {
+  const log = await findLog(request, context.params)
+  if (!log) return notFound("log")
   const { run, path, state } = log
   const s = store()
+  if (!streaming(request)) {
+    const size = await s.logSize(path)
+    const chunk = await s.logs.before(path, number(request, "before") ?? size, number(request, "bytes"))
+    return Response.json({ ...chunk, size, test: state() } satisfies LogChunk)
+  }
   return eventStream(request, async (send, signal) => {
     run.viewers++
     try {
-      // once its test (or run) is over, nothing more is written: a last line without a newline is complete
       const final = () => (state() ? isOver(state()?.status) : run.done)
       let size = await s.logSize(path)
       const tail = await s.logs.before(path, size)
       const last = final() && tail.end < size ? await s.logs.forward(path, tail.end, size, true) : undefined
       let end = last?.end ?? tail.end
-      send({
-        ...tail,
-        lines: [...tail.lines, ...(last?.lines ?? [])],
-        end,
-        size,
-        test: state(),
-        full: true,
-      } satisfies LogUpdate)
-      let quiet = 0 // checks without growth since the test (or run) was over
+      const lines = [...tail.lines, ...(last?.lines ?? [])]
+      send(JSON.stringify({ ...tail, lines, end, size, test: state(), full: true } satisfies LogUpdate))
+      let quiet = 0
       let sent = JSON.stringify(state())
       while (!signal.aborted) {
         const over = final()
@@ -46,7 +39,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/projects
         const test = JSON.stringify(state())
         if (size <= end && test === sent) continue
         const chunk = size > end ? await s.logs.forward(path, end, size, over) : { lines: [], end }
-        send({ ...chunk, start: end, size, test: state(), full: false } satisfies LogUpdate)
+        send(JSON.stringify({ ...chunk, start: end, size, test: state(), full: false } satisfies LogUpdate))
         end = chunk.end
         sent = test
       }
@@ -54,4 +47,4 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/projects
       run.viewers--
     }
   })
-}
+})

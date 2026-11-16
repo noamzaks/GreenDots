@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Starts the GreenDots server (the standalone build) on the host and port from its config file (see
-// src/lib/settings.ts).
 import { spawn } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -22,12 +20,11 @@ try {
 } catch {}
 const env = {
   ...process.env,
-  GREENDOTS_CONFIG: path, // the server runs in its own directory
+  GREENDOTS_CONFIG: path,
   HOSTNAME: server.host ?? "127.0.0.1",
   PORT: String(server.port ?? 3000),
-  // filesystem calls run on libuv's thread pool: a slow share must not take all of its (default 4) threads
   UV_THREADPOOL_SIZE: process.env.UV_THREADPOOL_SIZE ?? "64",
 }
 const child = spawn(process.execPath, [join(app, "server.js")], { cwd: app, env, stdio: "inherit" })
 child.on("exit", (code) => process.exit(code ?? 0))
-for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => child.kill(signal)) // it stops right away
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => child.kill(signal))

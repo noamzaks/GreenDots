@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { beforeEach, expect, test } from "vitest"
 import { cachedFs, DiskCache } from "../src/lib/cache"
-import { nodeFs } from "../src/lib/fs"
+import { ShareFs } from "../src/lib/fs"
 import type { Snapshot } from "../src/lib/run"
 
 let root: string
@@ -14,11 +14,11 @@ beforeEach(() => {
   run = join(root, "share", "project", "run")
   log = join(run, "t.py::a.log.jsonl")
   mkdirSync(run, { recursive: true })
-  writeFileSync(log, "0123456789abcdefghij") // 20 bytes: 5 chunks of 4
+  writeFileSync(log, "0123456789abcdefghij")
 })
 
 function make(limit = 1 << 20) {
-  const remote = nodeFs({ chunk: 4 })
+  const remote = new ShareFs({ chunk: 4 })
   const cache = new DiskCache(join(root, "cache"), limit)
   return { remote, cache, fs: cachedFs(remote, cache) }
 }
@@ -43,25 +43,25 @@ test("reads logs of runs that aren't cached from the share, every time", async (
 test("keeps finished runs whole, and reads their logs from the share once, also after a restart", async () => {
   const { remote, cache, fs } = make()
   await cache.save(run, snapshot(42), { version: 42, summary })
-  expect((await fs.read(log, 2, 9)).toString()).toBe("23456789a") // chunks 0 to 2
+  expect((await fs.read(log, 2, 9)).toString()).toBe("23456789a")
   expect(remote.ops).toBe(3)
   expect((await fs.read(log, 4, 4)).toString()).toBe("4567")
   expect((await fs.stat(log))?.size).toBe(20)
   const ops = remote.ops
   expect((await fs.stat(log))?.size).toBe(20)
-  expect((await fs.read(log, 16, 10)).toString()).toBe("ghij") // the end of the file
-  expect(remote.ops).toBe(ops + 2) // its last chunk, and the empty one after it
+  expect((await fs.read(log, 16, 10)).toString()).toBe("ghij")
+  expect(remote.ops).toBe(ops + 2)
   await cache.flush()
 
   const restarted = make()
   await restarted.cache.loaded
   expect(restarted.cache.summary(run)).toEqual({ version: 42, summary })
   expect(await restarted.cache.snapshot(run, 42)).toEqual(snapshot(42))
-  expect((await restarted.fs.read(log, 0, 12)).toString()).toBe("0123456789ab") // the chunks read before
+  expect((await restarted.fs.read(log, 0, 12)).toString()).toBe("0123456789ab")
   expect((await restarted.fs.stat(log))?.size).toBe(20)
   expect(restarted.remote.ops).toBe(0)
 
-  const rerun = make() // rerun into the same directory: a new version, whose logs aren't cached
+  const rerun = make()
   expect(await rerun.cache.snapshot(run, 43)).toBeUndefined()
   await rerun.fs.read(log, 0, 4)
   expect(rerun.remote.ops).toBe(1)
@@ -74,7 +74,7 @@ test("evicts the runs used least recently beyond its limit", async () => {
     writeFileSync(join(dir, "log.jsonl"), "x".repeat(400))
     return dir
   })
-  const { cache, fs } = make(1200) // room for two runs' 400 bytes of logs and their snapshots
+  const { cache, fs } = make(1200)
   for (const dir of runs) {
     await cache.save(dir, snapshot(1), { version: 1, summary })
     await fs.read(join(dir, "log.jsonl"), 0, 400)

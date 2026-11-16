@@ -5,13 +5,12 @@ import { useDebouncedValue, useLocalStorage } from "@mantine/hooks"
 import { type RefObject, useEffect, useId, useMemo, useRef, useState } from "react"
 import useSWR from "swr"
 import { apis, COLORS, type RunRef } from "@/lib/client"
+import { clock, took } from "@/lib/format"
 import type { Grid } from "@/lib/grid"
 import { mod } from "@/lib/platform"
-import { clock, took } from "@/lib/time"
 import type { LogChunk, PlanTest, TestState } from "@/lib/types"
 
 const PENDING: TestState = { status: "pending" }
-/** Error groups get these colors (by rank): none can be mistaken for a status color. */
 export const ERROR_PALETTE = ["cyan", "pink", "lime", "indigo", "teal", "orange", "violet", "grape"]
 
 export type Modifiers = { altKey: boolean; ctrlKey: boolean; metaKey: boolean }
@@ -19,24 +18,19 @@ type Hover = { row: number; column: number; test?: PlanTest; x: number; y: numbe
 type Props = {
   run: RunRef
   grid: Grid
-  scroller: RefObject<HTMLDivElement | null> // scrolls this matrix (and the others of the run)
+  scroller: RefObject<HTMLDivElement | null>
   tests: Map<string, TestState>
-  errors: Map<string, string> // test id -> error id
-  errorColors: Map<string, string> // error id -> CSS color
-  cell: number // the size of a dot's cell, in pixels
+  errors: Map<string, string>
+  errorColors: Map<string, string>
+  cell: number
   highlight?: string
   colorErrors?: boolean
   onOpen: (test: PlanTest, modifiers: Modifiers) => void
 }
 
-/** The sizes of the column headers and row labels, as the user dragged them. */
 export const useMatrixLayout = (project: string) =>
   useLocalStorage<{ header?: number; labels?: number }>({ key: `greendots-layout-${project}`, defaultValue: {} })
 
-/**
- * A matrix of dots. Only the visible part is drawn, so huge matrices stay cheap (and within canvas limits).
- * Hover or focus it and use the arrow keys to look at a test; click or press Enter to open its log.
- */
 export function Matrix(props: Props) {
   const { run, grid, scroller, tests, errors, errorColors, cell, highlight, colorErrors, onOpen } = props
   const { rowParams } = grid
@@ -49,7 +43,7 @@ export function Matrix(props: Props) {
   const [view, setView] = useState({ x: 0, y: 0, width: 0, height: 0 })
   const [cornerWidth, setCornerWidth] = useState(0)
   const [hover, setHover] = useState<Hover>()
-  const cursor = useRef<{ row: number; column: number }>(undefined) // for the keyboard, ahead of renders
+  const cursor = useRef<{ row: number; column: number }>(undefined)
   const [shownTest] = useDebouncedValue(hover?.test?.id, 300)
   const width = grid.columns.length * cell
   const height = grid.rows.length * cell
@@ -135,8 +129,7 @@ export function Matrix(props: Props) {
       circle(x, y, r)
       context.fill()
       if (colorErrors && error) {
-        // a ring in the error group's color, around the (still red) failure
-        context.strokeStyle = errorColors.get(error) ?? color("failed")
+        context.strokeStyle = theme.colors[errorColors.get(error) ?? "red"][5]
         context.lineWidth = Math.max(2, cell / 7)
         circle(x, y, r - context.lineWidth / 2)
         context.stroke()
@@ -192,7 +185,6 @@ export function Matrix(props: Props) {
     [grid, cell],
   )
 
-  /** Drag the corner's edges to resize the column headers or the row labels; double-click to reset. */
   const resize = (side: "header" | "labels") => ({
     title: "Drag to resize · double-click to reset",
     onPointerDown: (event: React.PointerEvent) => {
@@ -246,7 +238,6 @@ export function Matrix(props: Props) {
     cursor.current = { row, column }
     const [outer, cells] = [scroller.current, area.current?.getBoundingClientRect()]
     if (outer && cells) {
-      // keep the cell in view, clear of the sticky headers
       const box = outer.getBoundingClientRect()
       const [left, top] = [cells.left + column * cell - box.left, cells.top + row * cell - box.top]
       if (left < cornerWidth) outer.scrollLeft += left - cornerWidth - cell
@@ -277,7 +268,7 @@ export function Matrix(props: Props) {
       style={{
         display: "grid",
         gridColumn: "1 / -1",
-        gridTemplateColumns: "subgrid", // the row labels line up with the other matrices'
+        gridTemplateColumns: "subgrid",
         gridTemplateRows: `${headerHeight}px ${grid.groups.length > 1 || showLabels ? 28 : 0}px ${height}px`,
         paddingRight: showLabels ? Math.min(240, headerHeight * 0.6) : 16,
       }}
@@ -321,7 +312,6 @@ export function Matrix(props: Props) {
       <Box style={{ ...sticky, top: headerHeight, left: 0, zIndex: 3 }} />
       <Box style={{ ...sticky, top: headerHeight, zIndex: 2, display: "flex" }}>
         {grid.groups.map((group, index) => {
-          // the last group may grow past its columns to show its name, e.g. a matrix of one test
           const last = index === grid.groups.length - 1
           const named = last || group.end - group.start > 2
           return (
@@ -338,7 +328,6 @@ export function Matrix(props: Props) {
                 style={{ borderRadius: "var(--mantine-radius-sm)", minWidth: last ? "max-content" : undefined }}
               >
                 {named && (
-                  // stays visible while scrolling through a wide group
                   <Text
                     size="xs"
                     c="dimmed"
@@ -396,10 +385,9 @@ export function Matrix(props: Props) {
 
 function TestCard({ run, hover, state = PENDING }: { run: RunRef; hover: Hover; state?: TestState }) {
   const test = hover.test?.id ?? ""
-  const { data: log } = useSWR<LogChunk>(state.exception ? null : `${apis.log(run, { test }, "/lines")}&bytes=16384`)
+  const { data: log } = useSWR<LogChunk>(state.exception ? null : `${apis.log(run, { test })}&bytes=16384`)
   if (!hover.test) return null
   const [w, h] = [560, 340]
-  // beside the dot, so the rows around it stay visible
   const left = hover.x + w + 40 < window.innerWidth ? hover.x + 24 : Math.max(8, hover.x - w - 24)
   const top = Math.max(8, Math.min(hover.y - 60, window.innerHeight - h - 8))
   const duration = state.start && state.end && state.end - state.start >= 0.1 ? took(state.start, state.end) : undefined

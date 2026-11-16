@@ -15,17 +15,9 @@ import { useMediaQuery } from "@mantine/hooks"
 import { IconActivity, IconMoon, IconSettings, IconSun } from "@tabler/icons-react"
 import { Link, useLocation, useSearchParams } from "wouter"
 import { pages } from "@/lib/client"
+import { decode } from "@/lib/router"
 import { useTitles } from "@/lib/titles"
 
-const decode = (part = "") => {
-  try {
-    return decodeURIComponent(part)
-  } catch {
-    return part
-  }
-}
-
-/** Where the current page is, as [label, link] crumbs; the last one is the page itself. */
 function useCrumbs(): [string, string?][] {
   const [location] = useLocation()
   const [search] = useSearchParams()
@@ -50,7 +42,6 @@ export function Header() {
   const { toggleColorScheme } = useMantineColorScheme()
   const mobile = useMediaQuery("(max-width: 48em)")
   const crumbs = useCrumbs()
-  // on small screens, only the page and a link back to its parent fit
   const shown = mobile ? crumbs.slice(-2) : crumbs
   const icon = (href: string, label: string, Icon: typeof IconActivity) => (
     <Tooltip label={label}>
@@ -70,7 +61,6 @@ export function Header() {
       <Group h="100%" justify="space-between" wrap="nowrap">
         <Breadcrumbs style={{ minWidth: 0, flexWrap: "nowrap" }} separatorMargin={6}>
           <Anchor component={Link} href="/" ff="'Jockey One', sans-serif" size="xl" c="green" underline="never">
-            {/* centered on the capitals, which centering in the line box only does in some browsers */}
             <Box
               component="span"
               display="inline-block"

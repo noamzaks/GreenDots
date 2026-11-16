@@ -9,8 +9,7 @@ import useSWR from "swr"
 import type { Activity, ActivityKind } from "@/lib/activity"
 import { useEventStream } from "@/lib/client"
 import type { Config } from "@/lib/config"
-import { bytes } from "@/lib/format"
-import { clock } from "@/lib/time"
+import { bytes, clock } from "@/lib/format"
 
 const KINDS: Record<ActivityKind, { color: string; label: string }> = {
   list: { color: "violet", label: "Directory listings" },
@@ -20,7 +19,6 @@ const KINDS: Record<ActivityKind, { color: string; label: string }> = {
   api: { color: "gray", label: "API requests" },
 }
 
-/** The latest filesystem operations, run syncs and API requests, newest first; none while paused. */
 function useActivity(paused: boolean) {
   const [state, setState] = useState<{ entries: Activity[]; capacity: number }>({ entries: [], capacity: 0 })
   useEventStream<{ capacity: number; entries: Activity[] }>(paused ? null : "/api/activity", (batch) =>
@@ -33,7 +31,6 @@ function useActivity(paused: boolean) {
   return state
 }
 
-/** Shows paths in a source as `source:path`. */
 function useShortPaths() {
   const { data } = useSWR<{ config: Config }>("/api/config")
   return (path: string) => {

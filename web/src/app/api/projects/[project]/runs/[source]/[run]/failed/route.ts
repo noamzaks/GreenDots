@@ -1,13 +1,9 @@
-import { api } from "@/lib/api"
-import { store } from "@/lib/store"
+import { api, findRun, notFound } from "@/lib/api"
 
-/** The ids of the run's failed tests, in plan order. */
-export const GET = api(async (_, ctx: RouteContext<"/api/projects/[project]/runs/[source]/[run]/failed">) => {
-  const { project, source, run: name } = await ctx.params
-  const run = store().run(project, source, name)
-  if (!run) return Response.json({ error: "no such run" }, { status: 404 })
+export const GET = api(async (_, context: RouteContext<"/api/projects/[project]/runs/[source]/[run]/failed">) => {
+  const run = await findRun(context.params)
+  if (!run) return notFound("run")
   if (!run.plan) await run.sync()
-  return Response.json(
-    run.plan?.tests.filter((test) => run.state(test.id).status === "failed").map((test) => test.id) ?? [],
-  )
+  const tests = run.plan?.tests ?? []
+  return Response.json(tests.filter((test) => run.state(test.id).status === "failed").map((test) => test.id))
 })

@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { ActivityLog } from "../src/lib/activity"
 import { Config } from "../src/lib/config"
-import { background, nodeFs } from "../src/lib/fs"
+import { background, ShareFs } from "../src/lib/fs"
 import { applyEvent, Run } from "../src/lib/run"
 import { Store } from "../src/lib/store"
 import { normalizePlan, type StatusEvent } from "../src/lib/types"
@@ -20,7 +20,6 @@ afterEach(() => {
 })
 
 const ids = ["t.py::a", "t.py::b"]
-/** A run as the original plugin wrote it: tests grouped by module, `log_file`s next to the plan. */
 function makeRun(source: string, project: string, run: string, workers = 1, plan = true) {
   const dir = join(root, source, project, run)
   mkdirSync(dir, { recursive: true })
@@ -44,7 +43,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 function makeStore(config: Record<string, unknown> = {}, save?: (config: Config) => void) {
   const sources = ["local", "network"].map((name) => ({ name, path: join(root, name) }))
   for (const { path } of sources) mkdirSync(path, { recursive: true })
-  // no rate limit: these tests poll every millisecond (the rate limit has its own test)
   const base = { sources, cache: { dir: join(root, "cache") }, filesystem: { rate: 0 } }
   const store = new Store(Config.parse({ ...base, ...config }), save)
   stores.push(store)
@@ -81,7 +79,7 @@ test("normalizePlan reads both plan formats", () => {
 describe("Run", () => {
   test("waits for the plan, then tails status files incrementally", async () => {
     const dir = makeRun("local", "p", "r", 2, false)
-    const run = new Run(nodeFs(), dir)
+    const run = new Run(new ShareFs(), dir)
     expect(await run.sync()).toBe(false)
     writePlan(dir, 2)
     append(dir, 0, `${line({ type: "start", test: ids[0] })}{"type": "fin`)
@@ -95,13 +93,13 @@ describe("Run", () => {
       [ids[0]]: { status: "failed", start: 1, end: 2 },
       [ids[1]]: { status: "skipped", reason: "r" },
     })
-    expect(run.done).toBe(true) // every test finished, even without session_finish (the original plugin)
+    expect(run.done).toBe(true)
   })
 
   test("reads big files in pieces", async () => {
     const dir = makeRun("local", "p", "r")
     finishAll(dir)
-    const fs = nodeFs({ chunk: 16 })
+    const fs = new ShareFs({ chunk: 16 })
     const run = new Run(fs, dir)
     await run.sync()
     expect(run.summary()).toMatchObject({ passed: 2, done: true })
@@ -109,7 +107,7 @@ describe("Run", () => {
   })
 
   test("stops reading workers that finished", async () => {
-    const fs = nodeFs()
+    const fs = new ShareFs()
     const dir = makeRun("local", "p", "r")
     append(dir, 0, line({ type: "start", test: ids[0] }) + line({ type: "session_finish" }))
     const run = new Run(fs, dir)
@@ -124,7 +122,7 @@ describe("Run", () => {
     writeFileSync(join(dir, "metadata.toml"), 'name = "Nightly #7"\n')
     append(dir, 0, line({ type: "plan_update", row_params: ["board"] }))
     append(dir, 0, line({ type: "plan_update", test: ids[0], name: "nice", params: { board: "rpi" } }))
-    const run = new Run(nodeFs(), dir)
+    const run = new Run(new ShareFs(), dir)
     await run.sync()
     expect(run.title).toBe("Nightly #7")
     expect(run.plan?.row_params).toEqual(["board"])
@@ -139,7 +137,7 @@ describe("Store", () => {
     makeRun("network", "q", "r")
     writeFileSync(join(root, "local", "p", "metadata.toml"), 'name = "Project P"')
     const store = makeStore()
-    expect(store.projects()).toMatchObject({ projects: [], loading: true }) // answers right away
+    expect(store.projects()).toMatchObject({ projects: [], loading: true })
     for (let i = 0; i < 4; i++) {
       store.projects()
       await store.settled()
@@ -214,7 +212,7 @@ describe("Store", () => {
     const ops = store.fs.ops
     store.tick()
     await store.settled()
-    expect(store.fs.ops).toBe(ops) // not read anymore
+    expect(store.fs.ops).toBe(ops)
     await store.check(run)
     expect(store.polling(run)).toBe("live")
   })
@@ -250,7 +248,7 @@ describe("Store", () => {
     store.configure(Config.parse({ ...store.config, polling: { ...store.config.polling, list: 10 } }))
     await tick()
     const ops = store.fs.ops
-    await tick() // listings are cached, the finished run isn't read again, "other" is never read
+    await tick()
     expect(store.fs.ops).toBe(ops)
   })
 
@@ -270,7 +268,7 @@ describe("Store", () => {
     expect(store.listRuns("synced").runs.map((run) => run.name)).toContain("new")
     makeRun("local", "shown", "new")
     await tick()
-    expect(store.listRuns("shown").runs.map((run) => run.name)).not.toContain("new") // nobody looks
+    expect(store.listRuns("shown").runs.map((run) => run.name)).not.toContain("new")
     store.view("")
     await tick()
     await tick()
@@ -280,13 +278,13 @@ describe("Store", () => {
   test("the home page reads no runs of projects that aren't synced", async () => {
     makeRun("local", "p", "r")
     const store = makeStore()
-    store.view("") // the home page is open
+    store.view("")
     for (let i = 0; i < 4; i++) {
       store.tick()
       await store.settled()
     }
     const read = store.activity.since(0).filter((entry) => entry.path?.includes(`${join("p", "r")}/`))
-    expect(read).toEqual([]) // only listed (its directory stat-ed once, for sorting)
+    expect(read).toEqual([])
   })
 
   test("a synced project's 5 latest runs are kept up to date with no page open, and none of its older ones", async () => {
@@ -299,7 +297,7 @@ describe("Store", () => {
     const store = makeStore({ synced: ["p"], polling: { run: 0.001, list: 0.001 } })
     for (let i = 0; i < 4; i++) {
       await sleep(5)
-      store.tick() // nobody looks: no page is open
+      store.tick()
       await store.settled()
     }
     const running = store.runInfos("p", 0, false).runs.map((run) => [run.name, run.summary?.running])
@@ -328,25 +326,25 @@ test("filesystem operations time out, but keep their slot until they really end"
   const fifo = join(root, "fifo")
   execFileSync("mkfifo", [fifo])
   const activity = new ActivityLog()
-  const fs = nodeFs({ timeout: 50, concurrency: 1, activity })
-  await expect(fs.read(fifo, 0, 1)).rejects.toThrow(/timed out/) // opening a FIFO waits for a writer
+  const fs = new ShareFs({ timeout: 50, concurrency: 1, activity })
+  await expect(fs.read(fifo, 0, 1)).rejects.toThrow(/timed out/)
   expect(activity.since(0)).toMatchObject([{ kind: "read", path: fifo, error: "ETIMEDOUT" }])
-  await expect(fs.stat(root)).resolves.toBeUndefined() // queued behind the hung read: times out too
-  openSync(fifo, "w") // let the hung read end
+  await expect(fs.stat(root)).resolves.toBeUndefined()
+  openSync(fifo, "w")
 })
 
 test("background operations go one at a time, at most `rate` a second, after the others", async () => {
   const activity = new ActivityLog()
-  const fs = nodeFs({ rate: 10, timeout: 100, activity })
+  const fs = new ShareFs({ rate: 10, timeout: 100, activity })
   const start = performance.now()
   const stats = background(() => Promise.all(Array.from({ length: 5 }, () => fs.stat(root))))
   await sleep(50)
   await fs.stat(join(root, "now")) // someone waits for this one: it doesn't wait for the background
   expect(performance.now() - start).toBeLessThan(100)
-  expect((await stats).every(Boolean)).toBe(true) // the last one waited 400 ms, but its timeout started then
+  expect((await stats).every(Boolean)).toBe(true)
   expect(performance.now() - start).toBeGreaterThanOrEqual(390)
   expect(activity.since(0).map((entry) => entry.path)).toEqual([root, join(root, "now"), root, root, root, root])
-  fs.rate = 0 // no limit
+  fs.rate = 0
   const quick = performance.now()
   await background(() => Promise.all(Array.from({ length: 20 }, () => fs.stat(root))))
   expect(performance.now() - quick).toBeLessThan(200)
@@ -360,7 +358,6 @@ test("the activity log keeps the latest entries", () => {
 })
 
 describe("the disk cache", () => {
-  /** `count` finished runs of project "p", the newest first in the listing. */
   function finishedRuns(count: number) {
     return Array.from({ length: count }, (_, index) => {
       const dir = makeRun("local", "p", `r${index}`)
@@ -369,8 +366,7 @@ describe("the disk cache", () => {
       return dir
     })
   }
-  const page = (store: Store) => store.runInfos("p", 0, true) // the project page
-  /** Keeps the project page open for `ms`: it's computed again whenever the store says something changed. */
+  const page = (store: Store) => store.runInfos("p", 0, true)
   const browse = async (store: Store, ms: number) => {
     for (const end = Date.now() + ms; Date.now() < end; ) {
       page(store)
@@ -398,13 +394,13 @@ describe("the disk cache", () => {
     const first = makeStore()
     const unview = first.view("p")
     await browse(first, 100)
-    const opened = first.run("p", "local", "r2") // each run opened once
+    const opened = first.run("p", "local", "r2")
     first.run("p", "local", "r1")
     first.run("p", "local", "r0")
     await first.settled()
-    await first.logs.before(join(newest, `${ids[0]}.log.jsonl`), 0) // a log read through the cache
+    await first.logs.before(join(newest, `${ids[0]}.log.jsonl`), 0)
     unview()
-    await first.stop() // saves the index of mtimes and summaries
+    await first.stop()
     expect(opened?.done).toBe(true)
 
     const store = makeStore()
@@ -417,12 +413,12 @@ describe("the disk cache", () => {
       ["r0", 2],
     ])
     const kinds = store.activity.since(0).map((entry) => entry.kind)
-    expect(kinds.filter((kind) => kind !== "list")).toEqual([]) // no run directory is stat-ed, no run read
+    expect(kinds.filter((kind) => kind !== "list")).toEqual([])
     const listed = ops()
     const run = store.run("p", "local", "r2")
     await store.settled()
     expect(run?.done && run.summary().passed).toBe(2)
-    expect(ops()).toBe(listed + 1) // its plan's mtime, to know it wasn't rerun: the rest comes from the disk
+    expect(ops()).toBe(listed + 1)
   })
 
   test("a run is cached whole as it finishes: opening it again reads only its plan's mtime", async () => {
@@ -430,7 +426,7 @@ describe("the disk cache", () => {
     append(dir, 0, line({ type: "start", test: ids[0] }))
     const first = makeStore({ polling: { run: 0.001 } })
     const run = first.run("p", "local", "r")
-    run && run.viewers++ // its page is open
+    run && run.viewers++
     await first.settled()
     finishAll(dir, 0)
     append(dir, 1, line({ type: "session_finish" }))
@@ -463,13 +459,13 @@ describe("the disk cache", () => {
     const run = store.run("p", "local", "r")
     await store.settled()
     expect(run?.summary()).toMatchObject({ passed: 2, done: true })
-    expect(store.fs.ops - ops).toBeGreaterThan(1) // its plan and status file, not just its plan's mtime
+    expect(store.fs.ops - ops).toBeGreaterThan(1)
   })
 
   test("a run that stopped without finishing is cached too, and tailed on from where it was", async () => {
     const dir = makeRun("local", "p", "r", 2)
     append(dir, 0, line({ type: "start", test: ids[0] }) + line({ type: "session_finish" }))
-    append(dir, 1, line({ type: "start", test: ids[1] })) // a worker that crashed
+    append(dir, 1, line({ type: "start", test: ids[1] }))
     const polling = { run: 0.001, slowAfter: 0.01, stopAfter: 0.02 }
     const first = makeStore({ polling })
     first.run("p", "local", "r")
@@ -501,7 +497,7 @@ describe("the disk cache", () => {
     append(dir, 0, line({ type: "start", test: ids[0] }))
     const store = makeStore({ synced: ["p"], polling: { run: 0.001, list: 0.2 } })
     for (let i = 0; i < 3; i++) {
-      store.projects() // lists the source and the project, then loads its latest run
+      store.projects()
       await store.settled()
     }
     const stats = () => store.activity.since(0).filter((entry) => entry.path === join(dir, "status.0.jsonl")).length
@@ -511,7 +507,7 @@ describe("the disk cache", () => {
       store.tick()
       await store.settled()
     }
-    expect(stats()).toBe(before) // not every `polling.run`
+    expect(stats()).toBe(before)
     await sleep(200)
     store.tick()
     await store.settled()
