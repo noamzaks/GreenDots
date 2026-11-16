@@ -1,0 +1,179 @@
+{
+  "name": "greendots",
+  "displayName": "GreenDots",
+  "description": "GreenDots pytest runs in VS Code: runs, failures, logs and notifications",
+  "version": "0.1.0",
+  "publisher": "greendots",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/noamzaks/GreenDots"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "greendots",
+          "title": "GreenDots",
+          "icon": "media/dots.svg"
+        }
+      ]
+    },
+    "views": {
+      "greendots": [
+        {
+          "id": "greendots.runs",
+          "name": "Runs"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "greendots.refresh",
+        "title": "Refresh",
+        "category": "GreenDots",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "greendots.watch",
+        "title": "Watch",
+        "category": "GreenDots",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "greendots.unwatch",
+        "title": "Stop watching",
+        "category": "GreenDots",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "greendots.openMatrix",
+        "title": "Matrix",
+        "category": "GreenDots",
+        "icon": "$(symbol-array)"
+      },
+      {
+        "command": "greendots.openInBrowser",
+        "title": "Open in browser",
+        "category": "GreenDots",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "greendots.openTest",
+        "title": "Open test",
+        "category": "GreenDots",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "greendots.openLog",
+        "title": "Log",
+        "category": "GreenDots",
+        "icon": "$(output)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "greendots.refresh",
+          "when": "view == greendots.runs",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "greendots.watch",
+          "when": "view == greendots.runs && viewItem == run",
+          "group": "inline"
+        },
+        {
+          "command": "greendots.unwatch",
+          "when": "view == greendots.runs && viewItem == watchedRun",
+          "group": "inline"
+        },
+        {
+          "command": "greendots.openMatrix",
+          "when": "view == greendots.runs && viewItem =~ /^(run|watchedRun)$/",
+          "group": "inline"
+        },
+        {
+          "command": "greendots.openInBrowser",
+          "when": "view == greendots.runs && viewItem =~ /^(project|run|watchedRun|test)$/"
+        },
+        {
+          "command": "greendots.openLog",
+          "when": "view == greendots.runs && viewItem == test",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "greendots.watch",
+          "when": "false"
+        },
+        {
+          "command": "greendots.unwatch",
+          "when": "false"
+        },
+        {
+          "command": "greendots.openMatrix",
+          "when": "false"
+        },
+        {
+          "command": "greendots.openInBrowser",
+          "when": "false"
+        },
+        {
+          "command": "greendots.openTest",
+          "when": "false"
+        },
+        {
+          "command": "greendots.openLog",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "GreenDots",
+      "properties": {
+        "greendots.server": {
+          "type": "string",
+          "default": "http://localhost:3000",
+          "description": "The GreenDots server."
+        },
+        "greendots.watchProjects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Projects whose new runs are watched: notifications, progress in the status bar and failures in Problems."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
+    "test": "bun run build && esbuild test/*.test.ts --bundle --platform=node --format=cjs --external:vscode --external:mocha --outdir=dist/test && vscode-test",
+    "lint": "biome check",
+    "package": "bun run build && vsce package --no-dependencies --skip-license --out greendots.vsix"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22",
+    "@types/vscode": "~1.100.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7"
+  },
+  "packageManager": "bun@1.4.4"
+}

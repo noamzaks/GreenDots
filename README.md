@@ -22,6 +22,8 @@ It's built for big suites (20k+ tests, logs of any size) and for run data on net
 - **[`web/`](web)**: a Next.js + Mantine app that runs on your machine. It mirrors the directories into memory,
   touching them as little as possible, and serves the UI, a single-page app that gets live updates over server-sent
   events. It also reads runs written by the original GreenDots plugin.
+- **[`vscode/`](vscode)**: a VS Code extension that shows the server's runs next to your code: failed tests open at
+  their definition, failures show up in Problems, logs open in tabs, and watched runs notify you.
 
 | A run in progress | Failures grouped by error |
 | --- | --- |
@@ -332,6 +334,22 @@ curl -sN -H 'Accept: text/event-stream' localhost:3000/api/projects/demo/runs/lo
 
 [`skills/greendots/SKILL.md`](skills/greendots/SKILL.md) is a skill that shows agents how to use it.
 
+## Use it from VS Code
+
+The extension in [`vscode/`](vscode) reads runs from a GreenDots server (`greendots.server`, by default
+`http://localhost:3000`):
+
+```bash
+cd vscode && bun install && bun run package
+code --install-extension greendots.vsix
+```
+
+The GreenDots sidebar lists projects, their runs, and each run's failed tests (click one to open it at its definition)
+and session logs (opened in a tab that follows new lines). Watch a run (the eye button) to get notifications when it
+starts failing and when it finishes, its progress in the status bar, and its failures in Problems at the lines that
+failed. Runs of the projects in `greendots.watchProjects` are watched as soon as they start. **Matrix** opens the run's
+page inside VS Code.
+
 ## Development
 
 ```bash
@@ -340,6 +358,7 @@ cd greendots-client && uv run pytest                        # client tests, on r
 for p in greendots pytest-greendots greendots-client; do (cd $p && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pyright); done
 cd web && bun run test && bun run lint                      # web app tests (vitest) and Biome
 cd web && bun run dev                                       # the UI on http://localhost:3000
+cd vscode && bun run lint && bunx tsc --noEmit && bun run test   # the VS Code extension, in VS Code, against web's build
 ```
 
 In `web/src`: `lib/` holds the logic (`store.ts` decides what to read when, `run.ts` tails one run, `logs.ts` reads
