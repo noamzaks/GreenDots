@@ -130,7 +130,7 @@ export function useStream<T>(url: string) {
   return { data, ...stream }
 }
 
-export type RunData = {
+type RunData = {
   version: number
   title?: string
   plan?: Plan

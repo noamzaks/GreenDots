@@ -1,6 +1,6 @@
 import type { Plan, PlanTest } from "./types"
 
-export type Column = { module: string; name: string; params: [string, string][] }
+type Column = { module: string; name: string; params: [string, string][] }
 export type Grid = {
   rowParams: string[]
   rows: string[]

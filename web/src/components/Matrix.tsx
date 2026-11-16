@@ -13,7 +13,7 @@ import type { LogChunk, PlanTest, TestState } from "@/lib/types"
 const PENDING: TestState = { status: "pending" }
 export const ERROR_PALETTE = ["cyan", "pink", "lime", "indigo", "teal", "orange", "violet", "grape"]
 
-export type Modifiers = { altKey: boolean; ctrlKey: boolean; metaKey: boolean }
+type Modifiers = { altKey: boolean; ctrlKey: boolean; metaKey: boolean }
 type Hover = { row: number; column: number; test?: PlanTest; x: number; y: number }
 type Props = {
   run: RunRef

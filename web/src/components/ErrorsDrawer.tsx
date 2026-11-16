@@ -15,7 +15,7 @@ import { useLocalStorage } from "@mantine/hooks"
 import { IconAlertTriangle } from "@tabler/icons-react"
 import { plural } from "@/lib/format"
 
-export type ErrorGroup = [id: string, { title: string; example: string; count: number }]
+type ErrorGroup = [id: string, { title: string; example: string; count: number }]
 
 type Props = {
   opened: boolean

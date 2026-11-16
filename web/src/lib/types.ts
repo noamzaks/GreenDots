@@ -1,7 +1,7 @@
 export const STATUSES = ["passed", "failed", "skipped", "running", "pending"] as const
 export type Status = (typeof STATUSES)[number]
 
-export type Param = string | number | boolean
+type Param = string | number | boolean
 export type PlanTest = {
   id: string
   name: string

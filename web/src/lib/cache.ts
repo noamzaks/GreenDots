@@ -11,7 +11,7 @@ const hash = (text: string) => createHash("sha1").update(text).digest("hex").sli
 
 export const defaultCacheDir = () => join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "greendots")
 
-export type CachedSummary = { version: number; summary: Summary; title?: string }
+type CachedSummary = { version: number; summary: Summary; title?: string }
 type Index = { mtimes: Record<string, number>; summaries: Record<string, CachedSummary> }
 
 async function du(path: string): Promise<number> {
