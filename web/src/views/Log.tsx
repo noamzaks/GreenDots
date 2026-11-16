@@ -260,32 +260,8 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
             startReached={() => log.start > 0 && log.loadOlder()}
             increaseViewportBy={400}
             computeItemKey={(_, line) => line.offset}
-            components={{
-              Header: () =>
-                shown.length > 0 ? (
-                  <Text size="xs" c="dimmed" ta="center" py={6}>
-                    {log.start === 0 ? (
-                      "— start of log —"
-                    ) : (
-                      <Button size="compact-xs" variant="subtle" onClick={log.loadOlder}>
-                        Load older lines
-                      </Button>
-                    )}
-                  </Text>
-                ) : null,
-              EmptyPlaceholder: () => (
-                <Stack p="md" gap="xs" align="start">
-                  <Text c="dimmed">
-                    {log.lines.length ? "No loaded lines match the filters." : "No log lines yet."}
-                  </Text>
-                  {log.lines.length > 0 && coverage < 100 && (
-                    <Button size="xs" variant="default" onClick={log.loadAll}>
-                      Load the whole log ({coverage}% loaded) to search all of it
-                    </Button>
-                  )}
-                </Stack>
-              ),
-            }}
+            context={{ shown: shown.length, loaded: log.lines.length, start: log.start, coverage, log }}
+            components={{ Header: LogHeader, EmptyPlaceholder: LogEmpty }}
             itemContent={(index, line) => {
               const previous = shown[index - firstItemIndex - 1]
               const day = line.time ? dayjs.unix(line.time).format("YYYY-MM-DD") : undefined
@@ -319,6 +295,42 @@ function LogView({ run: ref, target }: { run: RunRef; target: LogTarget }) {
           </Affix>
         )}
       </Box>
+    </Stack>
+  )
+}
+
+type ListContext = {
+  shown: number
+  loaded: number
+  start: number
+  coverage: number
+  log: { loadOlder: () => void; loadAll: () => void }
+}
+
+function LogHeader({ context }: { context: ListContext }) {
+  if (!context.shown) return null
+  return (
+    <Text size="xs" c="dimmed" ta="center" py={6}>
+      {context.start === 0 ? (
+        "— start of log —"
+      ) : (
+        <Button size="compact-xs" variant="subtle" onClick={context.log.loadOlder}>
+          Load older lines
+        </Button>
+      )}
+    </Text>
+  )
+}
+
+function LogEmpty({ context }: { context: ListContext }) {
+  return (
+    <Stack p="md" gap="xs" align="start">
+      <Text c="dimmed">{context.loaded ? "No loaded lines match the filters." : "No log lines yet."}</Text>
+      {context.loaded > 0 && context.coverage < 100 && (
+        <Button size="xs" variant="default" onClick={context.log.loadAll}>
+          Load the whole log ({context.coverage}% loaded) to search all of it
+        </Button>
+      )}
     </Stack>
   )
 }

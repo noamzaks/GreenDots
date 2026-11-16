@@ -39,6 +39,19 @@ function useShortPaths() {
   }
 }
 
+function ActivityTable(props: React.ComponentProps<"table">) {
+  return (
+    <Table
+      {...props}
+      fz="xs"
+      verticalSpacing={4}
+      highlightOnHover
+      miw={680}
+      style={{ ...props.style, tableLayout: "fixed" }}
+    />
+  )
+}
+
 export default function ActivityPage() {
   const [paused, setPaused] = useState(false)
   const { entries, capacity } = useActivity(paused)
@@ -120,16 +133,7 @@ export default function ActivityPage() {
         <TableVirtuoso
           data={shown}
           components={{
-            Table: (props) => (
-              <Table
-                {...props}
-                fz="xs"
-                verticalSpacing={4}
-                highlightOnHover
-                miw={680}
-                style={{ ...props.style, tableLayout: "fixed" }}
-              />
-            ),
+            Table: ActivityTable,
             TableHead: Table.Thead,
             TableRow: Table.Tr,
             TableBody: Table.Tbody,

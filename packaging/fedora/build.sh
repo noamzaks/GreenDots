@@ -15,7 +15,7 @@ podman run --rm --security-opt label=disable ${ARCH:+--arch "$ARCH"} -v "$work:/
   "registry.fedoraproject.org/fedora:${FEDORA:-44}" bash -euxc "
     dnf -y -q install rpm-build dnf-plugins-core unzip
     dnf -y -q builddep /work/greendots.spec
-    curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s bun-v1.4.2
+    curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash -s bun-v1.4.4
     define=(--define '_topdir /work/rpmbuild' --define '_sourcedir /work' --define 'commits $commits')
     until rpmbuild \"\${define[@]}\" -br /work/greendots.spec; do
       dnf -y -q builddep /work/rpmbuild/SRPMS/*.buildreqs.nosrc.rpm
