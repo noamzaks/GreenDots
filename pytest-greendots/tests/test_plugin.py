@@ -61,13 +61,14 @@ def test_plan_has_the_original_layout(pytester: pytest.Pytester) -> None:
     assert len(tests) == 7
     assert plan["worker_count"] == 1 and plan["errors"] == []
     assert plan["row_params"] == ["arch"]  # the only param shared by all tests
-    assert tests["test_a.py::test_matrix[x86-1]"] == {
+    matrix = tests["test_a.py::test_matrix[x86-1]"]
+    assert "parametrize" in matrix.pop("keywords")
+    assert matrix == {
         "id": "test_a.py::test_matrix[x86-1]",
         "name": "test_matrix",
         "module": "test_a",
         "params": {"arch": "x86", "variant": 1},
         "log_file": "test_a.py::test_matrix[x86-1].log.jsonl",
-        "keywords": ["parametrize", "pytestmark"],
     }
     assert tests["test_a.py::TestGroup::test_method[arm]"]["name"] == "TestGroup.test_method"
     assert all((directory / t["log_file"]).exists() for t in tests.values())

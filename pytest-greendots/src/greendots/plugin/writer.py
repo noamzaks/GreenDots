@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 import pytest
+from _pytest.mark import KeywordMatcher
 from greendots.core import PLAN, CollectError, Plan, PlanTest, log_name, session_log_file, status_file
 
 from . import hookspecs
@@ -87,19 +88,9 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def keywords(item: pytest.Item) -> list[str]:
-    """The names ``-k`` matches a test by (as pytest's ``KeywordMatcher``), but its node id doesn't show."""
-    root = getattr(pytest, "Directory", ())  # pytest < 8 has no directory nodes
-    names = {
-        node.name
-        for node in item.listchain()
-        if not isinstance(node, pytest.Session)
-        and not (isinstance(node, root) and isinstance(node.parent, pytest.Session))
-    }
-    names.update(item.listextrakeywords())
-    names.update(getattr(getattr(item, "function", None), "__dict__", {}))
-    names.update(mark.name for mark in item.iter_markers())
+    """The names ``-k`` matches a test by, as pytest's ``KeywordMatcher`` finds them, but its node id doesn't show."""
     path, *rest = item.nodeid.split("::")
-    return sorted(names - {*path.split("/"), *rest})
+    return sorted(KeywordMatcher.from_item(item)._names - {*path.split("/"), *rest})
 
 
 def format_param(value: Any) -> Any:
