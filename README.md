@@ -95,8 +95,9 @@ The system Python has the plugin already. A virtualenv doesn't see it, so add th
 e.g. `pip install /path/to/GreenDots/greendots /path/to/GreenDots/pytest-greendots`.
 
 The build downloads Bun and the web app's dependencies, so it needs the internet. The `greendots` RPM holds native
-modules, so build it on the architecture you install it on (`FEDORA=43 packaging/fedora/build.sh` targets another
-release). Its release number is the commit count, so a newer build installs as an upgrade.
+modules, so build it for the architecture you install it on: `ARCH=amd64 FEDORA=43 packaging/fedora/build.sh` builds
+for x86_64 and another release (on another architecture, through `qemu-user-static`). Its release number is the
+commit count, so a newer build installs as an upgrade.
 
 ### Try it out with the demo suite
 
