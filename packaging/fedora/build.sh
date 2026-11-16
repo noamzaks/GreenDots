@@ -11,7 +11,7 @@ cp "$here/greendots.spec" "$work/"
 commits=$(git -C "$root" rev-list --count HEAD)
 mkdir -p "$out/src"
 
-podman run --rm --security-opt label=disable ${ARCH:+--arch "$ARCH"} -v "$work:/work" -v "$out:/out" \
+podman run --rm --security-opt label=disable -v "$work:/work" -v "$out:/out" \
   "registry.fedoraproject.org/fedora:${FEDORA:-44}" bash -euxc "
     dnf -y -q install rpm-build dnf-plugins-core unzip
     dnf -y -q builddep /work/greendots.spec

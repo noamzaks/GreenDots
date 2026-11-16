@@ -1,7 +1,5 @@
-# Build with packaging/fedora/build.sh: %%build downloads the web app's dependencies with bun.
 %global app %{_prefix}/lib/greendots
 
-# the server is shipped as built: no debuginfo, stripping, shebang mangling or dependency scanning
 %global debug_package %{nil}
 %global __strip /bin/true
 %global __brp_mangle_shebangs_exclude_from ^%{app}/
@@ -15,6 +13,7 @@ Summary:        Live pytest matrix viewer
 License:        MIT
 URL:            https://github.com/noamzaks/GreenDots
 Source0:        greendots.tar.gz
+BuildArch:      noarch
 
 BuildRequires:  nodejs >= 22
 BuildRequires:  python3-devel
@@ -59,7 +58,6 @@ List a project's runs, get a test's result, read or follow its log, or wait for 
 %autosetup -c
 
 %generate_buildrequires
-# build tools only: the packages need each other, which these subpackages provide
 for package in greendots pytest-greendots greendots-client; do
   cd $package
   %pyproject_buildrequires -R
@@ -69,7 +67,7 @@ done
 %build
 cd web
 bun install --frozen-lockfile
-NEXT_TELEMETRY_DISABLED=1 bun run build  # a standalone server: only the files it uses
+NEXT_TELEMETRY_DISABLED=1 bun run build
 cd ..
 for package in greendots pytest-greendots greendots-client; do
   cd $package
