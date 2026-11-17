@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>GreenDots</title>
+  <rect width="128" height="128" rx="28" fill="#12261b"/>
+  <g fill="#40c057">
+    <circle cx="34" cy="34" r="13"/><circle cx="64" cy="34" r="13"/><circle cx="94" cy="34" r="13"/>
+    <circle cx="34" cy="64" r="13"/><circle cx="94" cy="64" r="13"/>
+    <circle cx="34" cy="94" r="13"/><circle cx="64" cy="94" r="13"/>
+  </g>
+  <circle cx="64" cy="64" r="13" fill="#fa5252"/>
+  <circle cx="94" cy="94" r="13" fill="#fab005"/>
+</svg>

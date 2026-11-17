@@ -1,5 +1,6 @@
 **
 !dist/extension.js
-!media/**
+!dist/icon.png
+!media/dots.svg
 !package.json
 !README.md

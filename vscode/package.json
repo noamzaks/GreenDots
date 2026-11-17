@@ -1,7 +1,7 @@
 {
   "name": "greendots",
   "displayName": "GreenDots",
-  "description": "GreenDots pytest runs in VS Code: runs, failures, logs and notifications",
+  "description": "Live pytest results from GreenDots next to your code: failures in Problems, logs in the editor, and notifications when runs fail or finish",
   "version": "0.1.0",
   "publisher": "greendots",
   "license": "MIT",
@@ -13,8 +13,22 @@
     "vscode": "^1.100.0"
   },
   "categories": [
-    "Testing"
+    "Testing",
+    "Visualization"
   ],
+  "keywords": [
+    "pytest",
+    "python",
+    "testing",
+    "test results",
+    "ci",
+    "logs"
+  ],
+  "icon": "dist/icon.png",
+  "galleryBanner": {
+    "color": "#12261b",
+    "theme": "dark"
+  },
   "main": "./dist/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -162,10 +176,11 @@
     "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js",
     "test": "bun run build && esbuild test/*.test.ts --bundle --platform=node --format=cjs --external:vscode --external:mocha --outdir=dist/test && vscode-test",
     "lint": "biome check",
-    "package": "bun run build && vsce package --no-dependencies --skip-license --out greendots.vsix"
+    "package": "bun run build && node icon.mjs && vsce package --no-dependencies --skip-license --no-rewrite-relative-links --out greendots.vsix"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22",
     "@types/vscode": "~1.100.0",
