@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import type { Projects } from "../../web/src/lib/types"
+import type { ProjectRuns, Projects } from "../../web/src/lib/types"
 import { apis, pages, type RunRef } from "../../web/src/lib/urls"
 import { openTest } from "./editor"
 import { Logs } from "./logs"
@@ -7,26 +7,17 @@ import { follow, serverUrl } from "./server"
 import { type Node, RunsTree } from "./tree"
 import { Watcher } from "./watch"
 
-const watchedProjects = () => vscode.workspace.getConfiguration("greendots").get<string[]>("watchProjects", [])
-
-function followProjects(tree: RunsTree, watcher: Watcher) {
-  const seen = new Set<string>()
-  let first = true
-  return follow<Projects>(
-    apis.projects,
-    (projects) => {
-      tree.show(projects)
-      for (const project of projects.projects) {
-        const [latest] = project.runs
-        if (!latest || !watchedProjects().includes(project.name)) continue
-        const ref = { project: project.name, source: latest.source, run: latest.name }
-        if (seen.has(apis.run(ref))) continue
-        seen.add(apis.run(ref))
-        if (!first || !latest.summary?.done) watcher.watch(ref)
-      }
-      first = false
+function watchNewRuns(project: string, watcher: Watcher) {
+  let known: Set<string> | undefined
+  return follow<ProjectRuns>(
+    apis.project(project),
+    ({ runs, loading }) => {
+      if (loading) return
+      const refs = runs.map((info): RunRef => ({ project, source: info.source, run: info.name }))
+      for (const ref of refs) if (known && !known.has(apis.run(ref))) watcher.watch(ref)
+      known = new Set(refs.map(apis.run))
     },
-    (error) => tree.fail(error),
+    (error) => void vscode.window.showWarningMessage(`GreenDots: ${error}`),
   )
 }
 
@@ -43,20 +34,31 @@ export function activate(context: vscode.ExtensionContext) {
   const logs = new Logs()
   const tree = new RunsTree(watcher)
   const view = vscode.window.createTreeView("greendots.runs", { treeDataProvider: tree, showCollapseAll: true })
-  let stop: (() => void) | undefined
-  const sync = () => {
-    const wanted = view.visible || watchedProjects().length > 0
-    if (wanted && !stop) stop = followProjects(tree, watcher)
-    if (!wanted && stop) {
-      stop()
-      stop = undefined
+  let streams: (() => void)[] = []
+  let projects: (() => void) | undefined
+  const showProjects = () => {
+    if (view.visible) {
+      projects ??= follow<Projects>(
+        apis.projects,
+        (data) => tree.show(data),
+        (error) => tree.fail(error),
+      )
+      return
     }
+    projects?.()
+    projects = undefined
   }
-  const restart = () => {
-    stop?.()
-    stop = undefined
-    sync()
-    tree.refresh()
+  const stop = () => {
+    for (const stream of [...streams, projects]) stream?.()
+    streams = []
+    projects = undefined
+  }
+  const start = () => {
+    stop()
+    const watched = vscode.workspace.getConfiguration("greendots").get<string[]>("watchProjects", [])
+    streams = watched.map((project) => watchNewRuns(project, watcher))
+    showProjects()
+    tree.reload()
   }
   const register = <T>(name: string, run: (node: T) => unknown) =>
     vscode.commands.registerCommand(`greendots.${name}`, run)
@@ -64,11 +66,11 @@ export function activate(context: vscode.ExtensionContext) {
     watcher,
     logs,
     view,
-    { dispose: () => stop?.() },
-    view.onDidChangeVisibility(sync),
+    { dispose: stop },
+    view.onDidChangeVisibility(showProjects),
     watcher.changed.event(() => tree.refresh()),
-    vscode.workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("greendots") && restart()),
-    register("refresh", () => restart()),
+    vscode.workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("greendots") && start()),
+    register("refresh", start),
     register("watch", (node: { ref: RunRef }) => watcher.watch(node.ref)),
     register("unwatch", (node: { ref: RunRef }) => watcher.unwatch(node.ref)),
     register("openMatrix", (node: { ref: RunRef }) =>
@@ -80,5 +82,5 @@ export function activate(context: vscode.ExtensionContext) {
       logs.open(node.ref, node.id !== undefined ? { test: node.id } : { session: node.worker ?? 0 }),
     ),
   )
-  sync()
+  start()
 }

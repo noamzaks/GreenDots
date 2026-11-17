@@ -47,6 +47,7 @@ export class RunsTree implements vscode.TreeDataProvider<Node> {
   readonly onDidChangeTreeData = this.changed.event
   private projects?: Projects
   private error?: string
+  private failed = new Map<string, { version: string; nodes: Promise<Node[]> }>()
 
   constructor(private watcher: Watcher) {}
 
@@ -65,10 +66,15 @@ export class RunsTree implements vscode.TreeDataProvider<Node> {
     this.changed.fire()
   }
 
+  reload() {
+    this.failed.clear()
+    this.changed.fire()
+  }
+
   getChildren(node?: Node): Node[] | Promise<Node[]> {
     if (!node) return this.roots()
     if (node.kind === "project") return this.runs(node.project)
-    if (node.kind === "run") return this.failures(node.ref)
+    if (node.kind === "run") return this.failures(node.ref, node.info.summary)
     return []
   }
 
@@ -140,7 +146,17 @@ export class RunsTree implements vscode.TreeDataProvider<Node> {
     return runs.map((info) => ({ kind: "run", ref: { project, source: info.source, run: info.name }, info }))
   }
 
-  private async failures(ref: RunRef): Promise<Node[]> {
+  private failures(ref: RunRef, summary?: Summary) {
+    const version = JSON.stringify([summary?.failed, summary?.collectErrors, summary?.done])
+    const known = this.failed.get(apis.run(ref))
+    if (summary && known?.version === version) return known.nodes
+    const nodes = this.fetchFailures(ref)
+    this.failed.set(apis.run(ref), { version, nodes })
+    nodes.catch(() => this.failed.delete(apis.run(ref)))
+    return nodes
+  }
+
+  private async fetchFailures(ref: RunRef): Promise<Node[]> {
     const update = await fetchJson<RunUpdate | { waiting: true }>(apis.run(ref))
     if ("waiting" in update || !update.plan) return [{ kind: "message", text: "Waiting for the run to start" }]
     const failed = update.plan.tests.flatMap((test): Node[] => {

@@ -28,17 +28,23 @@ async function readEvents(path: string, signal: AbortSignal, onEvent: (data: str
 export function follow<T>(path: string, onMessage: (data: T) => void, onError: (error: string) => void) {
   const retry = 5000
   const controller = new AbortController()
+  let reported: string | undefined
+  const report = (error: string) => {
+    if (error !== reported) onError(error)
+    reported = error
+  }
   const loop = async () => {
     while (!controller.signal.aborted) {
       try {
         await readEvents(path, controller.signal, (data) => {
           const message = JSON.parse(data)
-          if (message?.error) onError(message.error)
-          else onMessage(message)
+          if (message?.error) return report(message.error)
+          reported = undefined
+          onMessage(message)
         })
       } catch (error) {
         if (controller.signal.aborted) return
-        onError(`Can't reach ${serverUrl()}: ${(error as Error).message}`)
+        report(`Can't reach ${serverUrl()}: ${(error as Error).message}`)
       }
       await new Promise((resolve) => setTimeout(resolve, retry))
     }

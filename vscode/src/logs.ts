@@ -5,7 +5,7 @@ import { apis, type LogTarget, type RunRef } from "../../web/src/lib/urls"
 import { fetchJson, follow } from "./server"
 
 type Log = {
-  older: string[]
+  older: string[][]
   lines: string[]
   error?: string
   generation: number
@@ -35,7 +35,7 @@ export class Logs implements vscode.TextDocumentContentProvider, vscode.Disposab
     const name = "test" in target ? (target.test.split("::").at(-1) ?? target.test) : `session ${target.session}`
     const path = `/${ref.project}/${ref.run}/${name.replaceAll("/", "_")}.log`
     const uri = vscode.Uri.from({ scheme: Logs.SCHEME, path, query: JSON.stringify({ ref, target }) })
-    const document = await vscode.languages.setTextDocumentLanguage(await vscode.workspace.openTextDocument(uri), "log")
+    const document = await vscode.workspace.openTextDocument(uri)
     const end = new vscode.Position(document.lineCount, 0)
     return vscode.window.showTextDocument(document, { preview: false, selection: new vscode.Range(end, end) })
   }
@@ -43,7 +43,8 @@ export class Logs implements vscode.TextDocumentContentProvider, vscode.Disposab
   async provideTextDocumentContent(uri: vscode.Uri) {
     const log = this.logs.get(uri.toString()) ?? this.follow(uri)
     await log.ready
-    return [...(log.error ? [`GreenDots: ${log.error}`] : []), ...log.older, ...log.lines].join("\n")
+    const error = log.error ? [`GreenDots: ${log.error}`] : []
+    return [...error, ...log.older.flat(), ...log.lines].join("\n")
   }
 
   dispose() {
@@ -70,7 +71,6 @@ export class Logs implements vscode.TextDocumentContentProvider, vscode.Disposab
         log.error = undefined
         if (update.full) {
           log.lines = update.lines.map(format)
-          log.older = []
           void this.loadOlder(uri, log, url, update.start)
         } else log.lines.push(...update.lines.map(format))
         ready()
@@ -87,11 +87,12 @@ export class Logs implements vscode.TextDocumentContentProvider, vscode.Disposab
 
   private async loadOlder(uri: vscode.Uri, log: Log, url: string, start: number) {
     const generation = ++log.generation
+    log.older = []
     try {
-      for (let before = start; before > 0; ) {
+      for (let before = start; before > 0 && generation === log.generation; ) {
         const chunk = await fetchJson<LogChunk>(`${url}&before=${before}`)
         if (generation !== log.generation) return
-        log.older = [...chunk.lines.map(format), ...log.older]
+        log.older.unshift(chunk.lines.map(format))
         before = chunk.start
         this.update(uri)
       }
@@ -112,8 +113,10 @@ export class Logs implements vscode.TextDocumentContentProvider, vscode.Disposab
   }
 
   private close(uri: vscode.Uri) {
-    if (uri.scheme !== Logs.SCHEME) return
-    this.logs.get(uri.toString())?.stop()
+    const log = this.logs.get(uri.toString())
+    if (!log) return
+    log.stop()
+    log.generation++
     this.logs.delete(uri.toString())
   }
 }

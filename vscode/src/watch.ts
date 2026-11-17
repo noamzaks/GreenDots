@@ -14,13 +14,15 @@ type Watched = {
   stop: () => void
 }
 
+const failing = (summary: Summary) => summary.failed + summary.collectErrors > 0
+
 export class Watcher implements vscode.Disposable {
   readonly changed = new vscode.EventEmitter<void>()
   private runs = new Map<string, Watched>()
   private latest?: Watched
   private status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left)
   private diagnostics = vscode.languages.createDiagnosticCollection("GreenDots")
-  private files = new Map<string, Promise<vscode.Uri | undefined>>()
+  private files = new Map<string, vscode.Uri>()
   private generation = 0
 
   isWatched(ref: RunRef) {
@@ -29,12 +31,14 @@ export class Watcher implements vscode.Disposable {
 
   watch(ref: RunRef) {
     if (this.isWatched(ref)) return
+    for (const other of this.runs.values())
+      if (other.ref.project === ref.project && other.summary?.done) this.unwatch(other.ref)
     const watched: Watched = { ref, tests: new Map(), stop: () => {} }
     this.runs.set(apis.run(ref), watched)
     watched.stop = follow<RunUpdate | { waiting: true }>(
       apis.run(ref),
       (update) => this.update(watched, update),
-      (error) => this.fail(watched, error),
+      (error) => void vscode.window.showWarningMessage(`GreenDots: ${error}`),
     )
     this.changed.fire()
   }
@@ -72,38 +76,28 @@ export class Watcher implements vscode.Disposable {
     void this.showFailures()
   }
 
-  private fail(watched: Watched, error: string) {
-    if (this.latest !== watched) return
-    this.status.text = `$(warning) ${watched.title ?? watched.ref.run}`
-    this.status.tooltip = error
-    this.status.show()
-  }
-
   private notify(watched: Watched, before: Summary, after: Summary) {
     const name = `${watched.title ?? watched.ref.run} (${watched.ref.project})`
-    const counts = `${after.passed} passed, ${after.failed} failed, ${after.skipped} skipped`
+    const counts = `${after.passed} passed, ${after.failed} failed, ${after.collectErrors} not collected`
     if (!before.done && after.done)
-      this.show(watched, `${name} ${after.failed ? "failed" : "passed"}: ${counts}`, after)
-    else if (!before.failed && after.failed) this.show(watched, `${name} is failing: ${counts}`, after)
+      void this.show(watched, `${name} ${failing(after) ? "failed" : "passed"}: ${counts}`)
+    else if (!failing(before) && failing(after)) void this.show(watched, `${name} is failing: ${counts}`)
   }
 
-  private async show(watched: Watched, message: string, summary: Summary) {
-    const show = summary.failed ? vscode.window.showErrorMessage : vscode.window.showInformationMessage
-    const actions = summary.failed ? ["Matrix", "Problems"] : ["Matrix"]
-    const action = await show(`GreenDots: ${message}`, ...actions)
-    if (action === "Matrix") await vscode.commands.executeCommand("greendots.openMatrix", { ref: watched.ref })
+  private async show({ ref, summary }: Watched, message: string) {
+    const failed = summary && failing(summary)
+    const show = failed ? vscode.window.showErrorMessage : vscode.window.showInformationMessage
+    const action = await show(`GreenDots: ${message}`, ...(failed ? ["Matrix", "Problems"] : ["Matrix"]))
+    if (action === "Matrix") await vscode.commands.executeCommand("greendots.openMatrix", { ref })
     if (action === "Problems") await vscode.commands.executeCommand("workbench.actions.view.problems")
   }
 
   private showStatus() {
-    const watched = this.latest
-    if (!watched?.summary) {
-      this.status.hide()
-      return
-    }
-    const { summary, ref } = watched
-    const icon = !summary.done ? "$(sync~spin)" : summary.failed ? "$(error)" : "$(pass)"
-    this.status.text = `${icon} ${watched.title ?? ref.run} $(check) ${summary.passed} $(x) ${summary.failed}`
+    const summary = this.latest?.summary
+    if (!this.latest || !summary) return this.status.hide()
+    const { ref, title } = this.latest
+    const icon = !summary.done ? "$(sync~spin)" : failing(summary) ? "$(error)" : "$(pass)"
+    this.status.text = `${icon} ${title ?? ref.run} $(check) ${summary.passed} $(x) ${summary.failed + summary.collectErrors}`
     this.status.tooltip = `GreenDots: ${ref.project}/${ref.run} (${ref.source})`
     this.status.command = { command: "greendots.openMatrix", title: "Matrix", arguments: [{ ref }] }
     this.status.show()
@@ -111,32 +105,34 @@ export class Watcher implements vscode.Disposable {
 
   private async showFailures() {
     const generation = ++this.generation
-    const files = new Map<string, { uri: vscode.Uri; diagnostics: vscode.Diagnostic[] }>()
-    for (const watched of this.runs.values()) {
-      const tests = [...watched.tests].map(([id, test]) => ({ id, exception: test.exception ?? "" }))
-      for (const { id, exception } of [...tests, ...(watched.plan?.errors ?? [])]) {
+    const files = new Map<string, [vscode.Uri, vscode.Diagnostic[]]>()
+    for (const { tests, plan } of this.runs.values()) {
+      const failed = [...tests].filter(([, test]) => test.status === "failed")
+      const failures = [
+        ...failed.map(([id, test]) => ({ id, exception: test.exception ?? "" })),
+        ...(plan?.errors ?? []),
+      ]
+      for (const { id, exception } of failures) {
         const location = failureLocation(exception)
-        if (!location) continue
-        const uri = await this.findFile(location.path)
-        if (!uri) continue
-        const line = location.line - 1
-        const range = new vscode.Range(line, 0, line, Number.MAX_SAFE_INTEGER)
+        const uri = location && (await this.findFile(location.path))
+        if (!location || !uri) continue
+        const range = new vscode.Range(location.line - 1, 0, location.line - 1, Number.MAX_SAFE_INTEGER)
         const diagnostic = new vscode.Diagnostic(range, errorTitle(exception), vscode.DiagnosticSeverity.Error)
         diagnostic.source = "GreenDots"
         diagnostic.code = id
-        const file = files.get(uri.toString()) ?? { uri, diagnostics: [] }
-        file.diagnostics.push(diagnostic)
+        const file = files.get(uri.toString()) ?? [uri, []]
+        file[1].push(diagnostic)
         files.set(uri.toString(), file)
       }
     }
     if (generation !== this.generation) return
     this.diagnostics.clear()
-    this.diagnostics.set([...files.values()].map(({ uri, diagnostics }) => [uri, diagnostics]))
+    this.diagnostics.set([...files.values()])
   }
 
-  private findFile(path: string) {
-    const known = this.files.get(path) ?? findFile(path)
-    this.files.set(path, known)
-    return known
+  private async findFile(path: string) {
+    const uri = this.files.get(path) ?? (await findFile(path))
+    if (uri) this.files.set(path, uri)
+    return uri
   }
 }

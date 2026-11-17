@@ -18,9 +18,10 @@ const finished: RunRef = { project: "demo", source: "local", run: "finished" }
 let source = ""
 let server: ChildProcess
 
-function writeRun(run: string, speed = "0") {
+function writeRun(run: string, { speed = "0", only = "" } = {}) {
   const pytest = ["run", "--project", "pytest-greendots", "pytest", "example", "-q", "-p", "no:cacheprovider"]
-  const child = spawn("uv", [...pytest, `--greendots=${join(source, "demo", run)}`], {
+  const filter = only ? ["-k", only] : []
+  const child = spawn("uv", [...pytest, ...filter, `--greendots=${join(source, "demo", run)}`], {
     cwd: root(),
     env: { ...process.env, DEMO_SPEED: speed },
     stdio: "ignore",
@@ -37,6 +38,9 @@ async function waitFor<T>(what: string, check: () => T | Promise<T>, timeout = 6
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
 }
+
+const allDiagnostics = () =>
+  vscode.languages.getDiagnostics().flatMap(([, diagnostics]) => diagnostics.filter((d) => d.source === "GreenDots"))
 
 const bootDiagnostics = () =>
   vscode.languages
@@ -125,6 +129,7 @@ suite("GreenDots", () => {
       id: "example/test_logs.py::test_many_lines",
     })
     await waitFor("all 100,000 lines", () => many.document.lineCount >= 100_000)
+    assert.strictEqual(many.document.languageId, "log")
     assert.match(many.document.lineAt(0).text, /DEBUG +chatty: line 0 of a long log$/)
     const huge = await vscode.commands.executeCommand<vscode.TextEditor>("greendots.openLog", {
       ref: finished,
@@ -138,7 +143,8 @@ suite("GreenDots", () => {
     await vscode.workspace
       .getConfiguration("greendots")
       .update("watchProjects", ["demo"], vscode.ConfigurationTarget.Global)
-    const live = writeRun("live", "0.3")
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    const live = writeRun("live", { speed: "0.3", only: "test_boot or test_many_lines" })
     const ref: RunRef = { project: "demo", source: "local", run: "live" }
     await waitFor("the live run's plan", async () => {
       const run = await fetchJson<object>(apis.run(ref)).catch(() => ({}))
@@ -149,7 +155,8 @@ suite("GreenDots", () => {
       id: "example/test_logs.py::test_many_lines",
     })
     const before = editor.document.lineCount
-    await waitFor("the live run's failure in Problems", () => bootDiagnostics().length === 2, 120_000)
+    await waitFor("only the live run's failure in Problems", () => allDiagnostics().length === 1, 120_000)
+    assert.strictEqual(bootDiagnostics().length, 1)
     await waitFor("the live log's lines", () => editor.document.lineCount >= 100_000, 120_000)
     assert.ok(before < 100_000, "the log was already complete when it was opened")
     await live
