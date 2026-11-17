@@ -144,7 +144,7 @@
       "properties": {
         "greendots.server": {
           "type": "string",
-          "default": "http://localhost:3000",
+          "default": "http://localhost:7357",
           "description": "The GreenDots server."
         },
         "greendots.watchProjects": {

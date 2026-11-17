@@ -1,7 +1,6 @@
 import * as vscode from "vscode"
 
-export const serverUrl = () =>
-  vscode.workspace.getConfiguration("greendots").get("server", "http://localhost:3000").replace(/\/+$/, "")
+export const serverUrl = () => vscode.workspace.getConfiguration("greendots").get("server", "").replace(/\/+$/, "")
 
 export async function fetchJson<T>(path: string): Promise<T> {
   const response = await fetch(serverUrl() + path)

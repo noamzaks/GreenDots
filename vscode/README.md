@@ -1,7 +1,7 @@
 # GreenDots for VS Code
 
 Your GreenDots runs, next to your code. It reads them from a GreenDots server (`greendots.server`, by default
-`http://localhost:3000`).
+`http://localhost:7357`, the Fedora package's).
 
 - **Runs** in the GreenDots sidebar: projects, their runs, and each run's failed tests and session logs.
 - **Open a test** at its definition by clicking it, or its **log** in a tab that follows new lines.

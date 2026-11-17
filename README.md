@@ -337,7 +337,7 @@ curl -sN -H 'Accept: text/event-stream' localhost:3000/api/projects/demo/runs/lo
 ## Use it from VS Code
 
 The extension in [`vscode/`](vscode) reads runs from a GreenDots server (`greendots.server`, by default
-`http://localhost:3000`):
+`http://localhost:7357`, the Fedora package's):
 
 ```bash
 cd vscode && bun install && bun run package
