@@ -344,8 +344,9 @@ cd vscode && bun install && bun run package
 code --install-extension greendots.vsix
 ```
 
-The GreenDots sidebar lists projects, their runs, and each run's failed tests (click one to open it at its definition)
-and session logs (opened in a tab that follows new lines). Watch a run (the eye button) to get notifications when it
+The GreenDots sidebar lists projects (or, with **Select project**, one project), their runs, and each run's tests
+grouped by status (click one to open it at its definition) and session logs (opened in a tab that follows new
+lines). Watch a run (the eye button) to get notifications when it
 starts failing and when it finishes, its progress in the status bar, and its failures in Problems at the lines that
 failed. Runs of the projects in `greendots.watchProjects` are watched as soon as they start. **Matrix** opens the run's
 page inside VS Code.

@@ -1,13 +1,13 @@
 import * as assert from "node:assert"
 import { type ChildProcess, spawn, spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import * as vscode from "vscode"
-import type { Projects } from "../../web/src/lib/types"
+import type { ProjectRuns, Projects } from "../../web/src/lib/types"
 import { apis, type RunRef } from "../../web/src/lib/urls"
 import { fetchJson } from "../src/server"
-import { type Node, RunsTree } from "../src/tree"
+import { RunsTree } from "../src/tree"
 import { Watcher } from "../src/watch"
 
 const PORT = 3418
@@ -17,6 +17,7 @@ const root = () => vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? ""
 const finished: RunRef = { project: "demo", source: "local", run: "finished" }
 let source = ""
 let server: ChildProcess
+let hadSettings = true
 
 function writeRun(run: string, { speed = "0", only = "" } = {}) {
   const pytest = ["run", "--project", "pytest-greendots", "pytest", "example", "-q", "-p", "no:cacheprovider"]
@@ -50,6 +51,7 @@ const bootDiagnostics = () =>
 suite("GreenDots", () => {
   suiteSetup(async () => {
     source = mkdtempSync(join(tmpdir(), "greendots-vscode-"))
+    hadSettings = existsSync(join(root(), ".vscode"))
     await writeRun("finished")
     const config = join(source, "config.json")
     const settings = {
@@ -86,9 +88,10 @@ suite("GreenDots", () => {
     await new Promise((resolve) => server.on("exit", resolve))
     assert.strictEqual(spawnSync("pgrep", ["-f", source]).status, 1, "a process of the test is still running")
     rmSync(source, { recursive: true, force: true })
+    if (!hadSettings) rmSync(join(root(), ".vscode"), { recursive: true, force: true })
   })
 
-  test("lists projects, their runs, and a run's failures and session logs", async () => {
+  test("lists projects, their runs, and a run's tests by status and session logs", async () => {
     const watcher = new Watcher()
     const tree = new RunsTree(watcher)
     tree.show(await fetchJson<Projects>(apis.projects))
@@ -98,10 +101,36 @@ suite("GreenDots", () => {
     const run = runs.find((node) => node.kind === "run" && node.ref.run === "finished")
     assert.ok(run, `no "finished" run in ${JSON.stringify(runs)}`)
     const children = await tree.getChildren(run)
-    const failed = children.flatMap((node: Node) => (node.kind === "test" ? [node.id] : []))
-    assert.strictEqual(failed.length, 4)
-    assert.ok(failed.includes(BOOT))
+    const groups = children.flatMap((node) => (node.kind === "status" ? [node] : []))
+    assert.deepStrictEqual(
+      groups.map((group) => [group.status, group.tests.length]),
+      [
+        ["failed", 4],
+        ["passed", 46],
+        ["skipped", 5],
+      ],
+    )
+    const ids = async (status: string) =>
+      (await tree.getChildren(groups.find((group) => group.status === status))).map(
+        (node) => node.kind === "test" && node.id,
+      )
+    assert.ok((await ids("failed")).includes(BOOT))
+    assert.ok((await ids("passed")).includes("example/test_boards.py::test_flash[rpi4]"))
     assert.deepStrictEqual(children.at(-1), { kind: "session", ref: finished, worker: 0 })
+    watcher.dispose()
+  })
+
+  test("selects one project, whose runs are then the top level", async () => {
+    await vscode.commands.executeCommand("greendots.selectProject", "demo")
+    assert.strictEqual(vscode.workspace.getConfiguration("greendots").get("project"), "demo")
+    const watcher = new Watcher()
+    const tree = new RunsTree(watcher)
+    tree.show(await fetchJson<ProjectRuns>(apis.project("demo")))
+    const roots = await tree.getChildren()
+    assert.ok(roots.every((node) => node.kind === "run" && node.ref.project === "demo"))
+    assert.ok(roots.some((node) => node.kind === "run" && node.ref.run === "finished"))
+    await vscode.commands.executeCommand("greendots.selectProject", "All projects")
+    assert.strictEqual(vscode.workspace.getConfiguration("greendots").get("project"), "")
     watcher.dispose()
   })
 

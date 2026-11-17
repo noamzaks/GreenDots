@@ -8,9 +8,10 @@ finishes.
 
 ## Features
 
-- **Runs**: the GreenDots sidebar lists projects, their runs with their results, and each run's failed tests and
-  session logs.
-- **Tests**: click a failed test to open it at its definition.
+- **Runs**: the GreenDots sidebar lists projects, their runs with their results, and each run's tests, grouped by
+  status (failed, running, passed, skipped, pending), and session logs.
+- **Select project** (the filter button) to see only one project's runs.
+- **Tests**: click a test to open it at its definition.
 - **Logs**: open a test's log, or a worker's session log, in a tab that follows new lines while the test runs. No line
   is cut, however long.
 - **Watch** a run (the eye button) for:
@@ -26,7 +27,8 @@ A GreenDots server, such as the `greendots` Fedora package's service. The extens
 
 ## Settings
 
-| Setting | Default | |
-| --- | --- | --- |
-| `greendots.server` | `http://localhost:7357` | The GreenDots server (the Fedora package's port). |
-| `greendots.watchProjects` | `[]` | Projects whose new runs are watched. |
+| Setting                   | Default                 |                                                   |
+| ------------------------- | ----------------------- | ------------------------------------------------- |
+| `greendots.server`        | `http://localhost:7357` | The GreenDots server (the Fedora package's port). |
+| `greendots.project`       | `""`                    | Show only this project's runs (empty: all).       |
+| `greendots.watchProjects` | `[]`                    | Projects whose new runs are watched.              |

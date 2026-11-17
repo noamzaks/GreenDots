@@ -3,9 +3,11 @@ import type { ProjectRuns, Projects } from "../../web/src/lib/types"
 import { apis, pages, type RunRef } from "../../web/src/lib/urls"
 import { openTest } from "./editor"
 import { Logs } from "./logs"
-import { follow, serverUrl } from "./server"
+import { fetchJson, follow, serverUrl } from "./server"
 import { type Node, RunsTree } from "./tree"
 import { Watcher } from "./watch"
+
+const settings = () => vscode.workspace.getConfiguration("greendots")
 
 function watchNewRuns(project: string, watcher: Watcher) {
   let known: Set<string> | undefined
@@ -19,6 +21,20 @@ function watchNewRuns(project: string, watcher: Watcher) {
     },
     (error) => void vscode.window.showWarningMessage(`GreenDots: ${error}`),
   )
+}
+
+async function selectProject(project?: string | Node) {
+  const all = "All projects"
+  let picked = typeof project === "string" ? project : project?.kind === "project" ? project.project : undefined
+  if (picked === undefined) {
+    const names = (await fetchJson<Projects>(apis.projects)).projects.map(({ name }) => name).sort()
+    picked = await vscode.window.showQuickPick([all, ...names], { title: "GreenDots project" })
+  }
+  if (picked === undefined) return
+  const target = vscode.workspace.workspaceFolders
+    ? vscode.ConfigurationTarget.Workspace
+    : vscode.ConfigurationTarget.Global
+  await settings().update("project", picked === all || !picked ? undefined : picked, target)
 }
 
 function page(node: Node) {
@@ -35,30 +51,33 @@ export function activate(context: vscode.ExtensionContext) {
   const tree = new RunsTree(watcher)
   const view = vscode.window.createTreeView("greendots.runs", { treeDataProvider: tree, showCollapseAll: true })
   let streams: (() => void)[] = []
-  let projects: (() => void) | undefined
-  const showProjects = () => {
-    if (view.visible) {
-      projects ??= follow<Projects>(
-        apis.projects,
-        (data) => tree.show(data),
-        (error) => tree.fail(error),
-      )
+  let shown: (() => void) | undefined
+  const show = () => {
+    if (!view.visible) {
+      shown?.()
+      shown = undefined
       return
     }
-    projects?.()
-    projects = undefined
+    const project = settings().get<string>("project", "")
+    shown ??= follow<Projects | ProjectRuns>(
+      project ? apis.project(project) : apis.projects,
+      (data) => tree.show(data),
+      (error) => tree.fail(error),
+    )
   }
   const stop = () => {
-    for (const stream of [...streams, projects]) stream?.()
+    for (const stream of [...streams, shown]) stream?.()
     streams = []
-    projects = undefined
+    shown = undefined
   }
   const start = () => {
     stop()
-    const watched = vscode.workspace.getConfiguration("greendots").get<string[]>("watchProjects", [])
-    streams = watched.map((project) => watchNewRuns(project, watcher))
-    showProjects()
     tree.reload()
+    view.description = settings().get<string>("project", "") || undefined
+    streams = settings()
+      .get<string[]>("watchProjects", [])
+      .map((project) => watchNewRuns(project, watcher))
+    show()
   }
   const register = <T>(name: string, run: (node: T) => unknown) =>
     vscode.commands.registerCommand(`greendots.${name}`, run)
@@ -67,10 +86,11 @@ export function activate(context: vscode.ExtensionContext) {
     logs,
     view,
     { dispose: stop },
-    view.onDidChangeVisibility(showProjects),
+    view.onDidChangeVisibility(show),
     watcher.changed.event(() => tree.refresh()),
     vscode.workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("greendots") && start()),
     register("refresh", start),
+    register("selectProject", selectProject),
     register("watch", (node: { ref: RunRef }) => watcher.watch(node.ref)),
     register("unwatch", (node: { ref: RunRef }) => watcher.unwatch(node.ref)),
     register("openMatrix", (node: { ref: RunRef }) =>

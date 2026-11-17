@@ -56,6 +56,12 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "greendots.selectProject",
+        "title": "Select project",
+        "category": "GreenDots",
+        "icon": "$(filter)"
+      },
+      {
         "command": "greendots.watch",
         "title": "Watch",
         "category": "GreenDots",
@@ -95,6 +101,11 @@
     "menus": {
       "view/title": [
         {
+          "command": "greendots.selectProject",
+          "when": "view == greendots.runs",
+          "group": "navigation"
+        },
+        {
           "command": "greendots.refresh",
           "when": "view == greendots.runs",
           "group": "navigation"
@@ -123,6 +134,11 @@
         {
           "command": "greendots.openLog",
           "when": "view == greendots.runs && viewItem == test",
+          "group": "inline"
+        },
+        {
+          "command": "greendots.selectProject",
+          "when": "view == greendots.runs && viewItem == project",
           "group": "inline"
         }
       ],
@@ -160,6 +176,11 @@
           "type": "string",
           "default": "http://localhost:7357",
           "description": "The GreenDots server."
+        },
+        "greendots.project": {
+          "type": "string",
+          "default": "",
+          "description": "Show only this project's runs (empty: all projects)."
         },
         "greendots.watchProjects": {
           "type": "array",
