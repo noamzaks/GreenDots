@@ -18,7 +18,8 @@ finishes.
   - a notification when it starts failing and when it finishes,
   - its progress in the status bar,
   - its failures in Problems, at the line that failed.
-- **Watched projects**: new runs of the projects in `greendots.watchProjects` are watched as soon as they start.
+- **Watched projects**: new runs of the selected project and of the projects in `greendots.watchProjects` are watched
+  as soon as they start.
 - **Matrix**: open a run's live test matrix inside VS Code, or anything in your browser.
 
 ## Requirements
@@ -31,4 +32,4 @@ A GreenDots server, such as the `greendots` Fedora package's service. The extens
 | ------------------------- | ----------------------- | ------------------------------------------------- |
 | `greendots.server`        | `http://localhost:7357` | The GreenDots server (the Fedora package's port). |
 | `greendots.project`       | `""`                    | Show only this project's runs (empty: all).       |
-| `greendots.watchProjects` | `[]`                    | Projects whose new runs are watched.              |
+| `greendots.watchProjects` | `[]`                    | More projects whose new runs are watched.         |

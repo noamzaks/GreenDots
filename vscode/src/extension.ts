@@ -73,10 +73,11 @@ export function activate(context: vscode.ExtensionContext) {
   const start = () => {
     stop()
     tree.reload()
-    view.description = settings().get<string>("project", "") || undefined
-    streams = settings()
-      .get<string[]>("watchProjects", [])
-      .map((project) => watchNewRuns(project, watcher))
+    const project = settings().get<string>("project", "")
+    view.description = project || undefined
+    const watched = new Set(settings().get<string[]>("watchProjects", []))
+    if (project) watched.add(project)
+    streams = [...watched].map((name) => watchNewRuns(name, watcher))
     show()
   }
   const register = <T>(name: string, run: (node: T) => unknown) =>

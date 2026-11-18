@@ -188,7 +188,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Projects whose new runs are watched: notifications, progress in the status bar and failures in Problems."
+          "description": "Projects whose new runs are watched, besides the selected project: notifications, progress in the status bar and failures in Problems."
         }
       }
     }

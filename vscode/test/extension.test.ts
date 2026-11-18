@@ -81,9 +81,7 @@ suite("GreenDots", () => {
   })
 
   suiteTeardown(async () => {
-    await vscode.workspace
-      .getConfiguration("greendots")
-      .update("watchProjects", undefined, vscode.ConfigurationTarget.Global)
+    await vscode.commands.executeCommand("greendots.selectProject", "All projects")
     server.kill()
     await new Promise((resolve) => server.on("exit", resolve))
     assert.strictEqual(spawnSync("pgrep", ["-f", source]).status, 1, "a process of the test is still running")
@@ -168,10 +166,8 @@ suite("GreenDots", () => {
     assert.ok(huge.document.getText().includes(`${"x".repeat(5_000_000)} <- the end of a 5 MB line`))
   })
 
-  test("watches new runs of watched projects, and follows their logs live", async () => {
-    await vscode.workspace
-      .getConfiguration("greendots")
-      .update("watchProjects", ["demo"], vscode.ConfigurationTarget.Global)
+  test("watches new runs of the selected project, and follows their logs live", async () => {
+    await vscode.commands.executeCommand("greendots.selectProject", "demo")
     await new Promise((resolve) => setTimeout(resolve, 3000))
     const live = writeRun("live", { speed: "0.3", only: "test_boot or test_many_lines" })
     const ref: RunRef = { project: "demo", source: "local", run: "live" }

@@ -348,7 +348,7 @@ The GreenDots sidebar lists projects (or, with **Select project**, one project),
 grouped by status (click one to open it at its definition) and session logs (opened in a tab that follows new
 lines). Watch a run (the eye button) to get notifications when it
 starts failing and when it finishes, its progress in the status bar, and its failures in Problems at the lines that
-failed. Runs of the projects in `greendots.watchProjects` are watched as soon as they start. **Matrix** opens the run's
+failed. Runs of the selected project and of the projects in `greendots.watchProjects` are watched as soon as they start. **Matrix** opens the run's
 page inside VS Code.
 
 ## Development
