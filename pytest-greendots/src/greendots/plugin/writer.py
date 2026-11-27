@@ -7,6 +7,7 @@ import json
 import logging
 import operator
 import os
+import subprocess
 import threading
 import time
 import warnings
@@ -34,6 +35,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("greendots")
     group.addoption(
         "--greendots", "--livelog", dest="greendots", metavar="DIR", help="write run data to DIR."
+    )
+    group.addoption(
+        "--greendots-root",
+        dest="greendots_root",
+        metavar="ROOT",
+        help="without --greendots, write each run to ROOT/<project>/<commit>-<n> (default: the greendots_root ini).",
+    )
+    group.addoption(
+        "--greendots-project",
+        dest="greendots_project",
+        metavar="NAME",
+        help="the project's directory in ROOT (default: the greendots_project ini, or the rootdir's name).",
     )
     group.addoption(
         "--greendots-worker-id",
@@ -64,6 +77,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="test params shown as matrix rows (default: the params all parametrized tests share).",
     )
     parser.addini("greendots_log_level", default="DEBUG", help="minimal level of logs to record.")
+    parser.addini("greendots_root", help="where runs go without --greendots, as ROOT/<project>/<commit>-<n>.")
+    parser.addini(
+        "greendots_project", help="the project's directory in greendots_root (default: the rootdir's name)."
+    )
 
 
 @pytest.hookimpl(trylast=True)
@@ -71,9 +88,10 @@ def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line(
         "markers", "greendots(name, module, params): change how a test is shown in GreenDots."
     )
-    directory = config.getoption("greendots")
+    directory = config.getoption("greendots") or run_directory(config)
     if not directory:
         return
+    config.option.greendots = directory
     shard: int = config.option.greendots_worker_id
     shards: int = config.option.greendots_worker_count
     xdist_worker = os.environ.get("PYTEST_XDIST_WORKER")
@@ -85,6 +103,58 @@ def pytest_configure(config: pytest.Config) -> None:
     per_shard = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
     worker = shard * per_shard + int((xdist_worker or "gw0")[2:])
     config.pluginmanager.register(Writer(config, Path(directory), worker, shards * per_shard), PLUGIN_NAME)
+
+
+def run_directory(config: pytest.Config) -> str | None:
+    """A new ``ROOT/<project>/<run>`` when ``greendots_root`` is set, made once by the xdist controller for its workers.
+    A run is named ``<short commit>-<n>`` by the rootdir's git commit and the next free ``n``, or by the time outside
+    git."""
+    worker_input: dict[str, Any] = getattr(config, "workerinput", {})
+    if "greendots" in worker_input:
+        return str(worker_input["greendots"])
+    root = config.getoption("greendots_root") or config.getini("greendots_root")
+    if not root or config.option.collectonly:
+        return None
+
+    project = (
+        config.getoption("greendots_project") or config.getini("greendots_project") or config.rootpath.name
+    )
+    directory = Path(root) / project
+    directory.mkdir(parents=True, exist_ok=True)
+
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=config.rootpath,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if commit.returncode != 0:
+        run = directory / time.strftime("%Y-%m-%d_%H-%M-%S")
+        run.mkdir()
+        return str(run)
+
+    prefix = f"{commit.stdout.strip()}-"
+    numbers = [
+        int(path.name[len(prefix) :])
+        for path in directory.glob(f"{prefix}*")
+        if path.name[len(prefix) :].isdigit()
+    ]
+    number = max(numbers, default=0) + 1
+    while True:
+        run = directory / f"{prefix}{number}"
+        try:
+            run.mkdir()
+            return str(run)
+        except FileExistsError:
+            number += 1
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_configure_node(node: Any) -> None:
+    directory = node.config.getoption("greendots")
+    if directory:
+        node.workerinput["greendots"] = directory
 
 
 def keywords(item: pytest.Item) -> list[str]:

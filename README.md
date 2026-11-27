@@ -51,6 +51,14 @@ pytest --greendots=/var/opt/greendots/my-project/$(date +%Y-%m-%d_%H-%M-%S)
 pytest --greendots=/media/greendots/my-project/ci-$CI_JOB_ID -n 8   # works with pytest-xdist
 ```
 
+Or give the source and project, and each run gets a directory named by the commit it tests and a count, like
+`a1b2c3d-1`, `a1b2c3d-2` (or by its time outside git). The project defaults to the rootdir's name, and both can be ini
+options (`greendots_root`, `greendots_project`), so a plain `pytest` records every run:
+
+```bash
+pytest --greendots-root=/var/opt/greendots --greendots-project=my-project
+```
+
 The original plugin's options (`--livelog`, `--livelog-worker-id`, `--livelog-worker-count`, `--skip-plan-creation`)
 work too.
 

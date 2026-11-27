@@ -1,4 +1,6 @@
 import json
+import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -439,3 +441,47 @@ def test_original_options(pytester: pytest.Pytester) -> None:
     (directory / "plan.json").write_text("{}")
     pytester.runpytest("--livelog", str(directory), "--skip-plan-creation")
     assert (directory / "plan.json").read_text() == "{}"
+
+
+def commit(directory: Path) -> str:
+    subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
+    identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+    subprocess.run(["git", *identity, "commit", "-q", "--allow-empty", "-m", "a"], cwd=directory, check=True)
+    head = ["git", "rev-parse", "--short", "HEAD"]
+    return subprocess.run(head, cwd=directory, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_runs_go_under_the_root_by_commit(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(test_a="def test_a(): pass")
+    head = commit(pytester.path)
+    root = pytester.path / "root"
+
+    for _ in range(2):
+        pytester.runpytest(f"--greendots-root={root}", "--greendots-project=demo").assert_outcomes(passed=1)
+
+    assert sorted(path.name for path in (root / "demo").iterdir()) == [f"{head}-1", f"{head}-2"]
+    assert (root / "demo" / f"{head}-2" / "plan.json").exists()
+
+
+def test_root_and_project_from_the_ini(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile(test_a="def test_a(): pass")
+    pytester.makeini("[pytest]\ngreendots_root = root\n")
+
+    pytester.runpytest().assert_outcomes(passed=1)
+
+    (run,) = (pytester.path / "root" / pytester.path.name).iterdir()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}", run.name)
+    assert (run / "plan.json").exists()
+
+
+def test_xdist_workers_share_the_run(pytester: pytest.Pytester) -> None:
+    pytest.importorskip("xdist")
+    pytester.makepyfile(test_a=TESTS)
+    head = commit(pytester.path)
+    root = pytester.path / "root"
+
+    pytester.runpytest_subprocess(f"--greendots-root={root}", "--greendots-project=demo", "-n", "2")
+
+    (run,) = (root / "demo").iterdir()
+    assert run.name == f"{head}-1"
+    assert sorted(path.name for path in run.glob("status.*.jsonl")) == ["status.0.jsonl", "status.1.jsonl"]
